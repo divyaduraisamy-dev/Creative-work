@@ -31,6 +31,13 @@ Edit the text here. Each page is a list of blocks, shown top to bottom:
     KeepOrToss()                 the Keep or Toss app on Work: its drawing (the link), a few points and a
                                  note. Its words live in keep_or_toss_content.py (WORK_ENTRY), next to the
                                  app's own (plain web version only)
+    DataStory("Title", path="work/...", folder="projects/...", intro=..., questions=[...],
+              charts=[Chart("chart-1.webp", alt=..., caption=...)], findings=[...], note=..., sources=...)
+                                 a data project: intro, questions, a sideways row of charts with a caption
+                                 under each, what I found, and a link to the whole notebook. On the domain
+                                 the notebook gets its own page at path (made from the folder's
+                                 notebook.html; see its export.py); Streamlit links to that page.
+                                 members=True shows it to friends only (both sites)
 
 Each page on divyaduraisamy.org ends with a "Next" link to the page after it, in the order below;
 the last one opens Contact.
@@ -52,6 +59,8 @@ from pathlib import Path
 
 # The Streamlit site (the plain version sends the walk button here, for the walk planner).
 STREAMLIT_URL = "https://heyitskovu.streamlit.app"
+# The plain web version (the Streamlit site links here for pages it doesn't have, like whole notebooks).
+DOMAIN_URL = "https://divyaduraisamy.org"
 LINKEDIN = "https://www.linkedin.com/in/divya-duraisamy-936b94260/"
 # Your email, stored scrambled so bots reading the code don't see it.
 # Make a new code with: uv run python -c "import site_effects as fx; print(fx.encode_email('you@example.com'))"
@@ -178,6 +187,30 @@ class KeepOrToss:
 
 
 @dataclass
+class Chart:
+    image: str              # file name in the DataStory's charts/ folder
+    alt: str                # what the chart shows, for screen readers
+    caption: str            # one line under it: what to take away
+
+
+@dataclass
+class DataStory:
+    """A data project on Work: a short version on the page, the whole notebook on its own page."""
+    title: str
+    path: str               # address of the whole-notebook page on the domain: "work/food-insecurity"
+    folder: str             # holds notebook.html and charts/ (made by the folder's export.py)
+    intro: str
+    questions: list[str] = field(default_factory=list)
+    charts: list[Chart] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)
+    note: str = ""          # a caveat under the findings
+    sources: str = ""
+    description: str = ""   # one sentence for search engines (the whole-notebook page)
+    link_text: str = "Read the full analysis, with the code"
+    members: bool = False   # True: friends only (hidden from guests on the domain, left off Streamlit)
+
+
+@dataclass
 class Gallery:
     heading: str
     pieces: list[Artwork] = field(default_factory=list)
@@ -239,6 +272,66 @@ PAGES = {
                           "dietary": "entry.213381143", "name": "entry.445550242"},
         ),
         KeepOrToss(),
+        DataStory(
+            "Who goes hungry in the U.S., and why?",
+            path="work/food-insecurity",
+            folder="projects/food-insecurity",
+            intro="A class project (IST 652) where I joined public data from the USDA, the Bureau of Labor "
+                  "Statistics and the CDC to see how income, jobs and rural life relate to food insecurity, "
+                  "from the whole country down to counties.",
+            questions=[
+                "How has food insecurity changed since 2001, and how do the Northeast, Midwest, South and West compare?",
+                "Do obesity rates follow income?",
+                "Across counties, how does food insecurity relate to unemployment, rural life and income?",
+            ],
+            charts=[
+                Chart("chart-1.webp",
+                      alt="Line chart of the share of U.S. households that were food insecure, 2001 to 2024. It jumps "
+                          "from 11% to almost 15% in 2008, falls to 10.2% in 2021, then rises to 13.7% by 2024.",
+                      caption="Food insecurity jumped with the 2008 recession, hit its lowest point in 2021 while "
+                              "pandemic relief was in place, then climbed to 13.7% by 2024."),
+                Chart("chart-2.webp",
+                      alt="Line chart of food insecurity by region, 2001 to 2024. The South's line is on top every year "
+                          "and the Northeast's is usually at the bottom.",
+                      caption="The South had the highest rate in all 24 years. In 2020 it rose while every other "
+                              "region fell."),
+                Chart("chart-3.webp",
+                      alt="Line chart of adult obesity by income group, 2011 to 2025. All lines rise; the $75,000 or "
+                          "more line is lowest throughout and jumps up in 2021.",
+                      caption="Obesity rose for every income group, and the highest earners had the lowest rate "
+                              "every year."),
+                Chart("chart-4.webp",
+                      alt="Scatter plot of county unemployment against food insecurity. Counties form vertical "
+                          "stripes, one per state, with a loose upward trend.",
+                      caption="Each stripe is a state. More unemployment goes with somewhat more food insecurity, "
+                              "but many counties with low unemployment are in high food insecurity states."),
+                Chart("chart-5.webp",
+                      alt="Overlapping histograms of food insecurity for metro, small-town and rural counties, which "
+                          "cover about the same range.",
+                      caption="Rural counties average about the same food insecurity as metro counties "
+                              "(12.5% and 12.4%), just more spread out."),
+                Chart("chart-6.webp",
+                      alt="Overlapping histograms of food insecurity for low, middle and high income counties. "
+                          "Low income counties dominate the right, higher side.",
+                      caption="Low income counties average 13.7% food insecurity and high income counties 11.6%. "
+                              "Above 14%, most counties are low income."),
+            ],
+            findings=[
+                "Income separates places most clearly: low income counties average about 2 points more food "
+                "insecurity than high income ones.",
+                "The South has had the highest food insecurity every year since 2001. Rural counties aren't higher "
+                "on average.",
+                "Support works: food insecurity hit its lowest point since 2001 while pandemic relief was in place, "
+                "and rose again once it ended.",
+            ],
+            note="The USDA estimates food insecurity by state, so every county shares its state's rate. The county "
+                 "charts compare counties across states.",
+            sources="Data: USDA food security reports, USDA Food Environment Atlas, USDA Rural-Urban Continuum "
+                    "Codes, BLS Local Area Unemployment Statistics, CDC BRFSS.",
+            description="Divya Duraisamy's analysis of food insecurity in the U.S.: national trends, regions, "
+                        "obesity by income, and how unemployment, rural life and income relate across counties.",
+            members=True,
+        ),
         Waves(),
     ]),
     # Illustrations, photos, stories and cartoons not about KOVU. Header label: Moments.

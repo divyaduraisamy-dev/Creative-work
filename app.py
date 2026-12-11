@@ -1,11 +1,13 @@
 """The Streamlit version of the site. Your pages and text live in site_content.py."""
 
+from pathlib import Path
+
 import streamlit as st
 
 import site_content as content
 import site_effects as fx
 import walk_planner
-from site_content import Heading, Pet, Photo, Text, Title, Torch, WalkButton, WalkPlanner, Waves
+from site_content import DataStory, Heading, Pet, Photo, Text, Title, Torch, WalkButton, WalkPlanner, Waves
 
 st.set_page_config(layout="wide")
 
@@ -29,8 +31,39 @@ def render(block) -> None:
         fx.walk_button(block.text)
     elif isinstance(block, WalkPlanner):
         walk_planner.render()
+    elif isinstance(block, DataStory):
+        data_story(block)
     elif isinstance(block, Waves):
         fx.wave_field()
+
+
+def plain(text: str) -> str:
+    """Text for st.markdown without "$" being read as the start of a formula."""
+    return text.replace("$", "\\$")
+
+
+def data_story(story: DataStory) -> None:
+    """A data project: the short version here, with a link to the whole notebook on the domain."""
+    if story.members:
+        return  # friends-only for now: shown on divyaduraisamy.org behind the password page
+    st.header(story.title)
+    st.markdown(plain(story.intro))
+    if story.questions:
+        st.subheader("What I asked")
+        st.markdown("\n".join(f"- {plain(q)}" for q in story.questions))
+    charts = Path(story.folder) / "charts"
+    for start in range(0, len(story.charts), 2):
+        for column, chart in zip(st.columns(2), story.charts[start:start + 2]):
+            with column:
+                st.image(str(charts / chart.image), caption=chart.caption)
+    if story.findings:
+        st.subheader("What I found")
+        st.markdown("\n".join(f"- {plain(f)}" for f in story.findings))
+    if story.note:
+        st.caption(plain(story.note))
+    st.link_button(story.link_text, f"{content.DOMAIN_URL}/{story.path}/")
+    if story.sources:
+        st.caption(plain(story.sources))
 
 
 def make_page(name: str):

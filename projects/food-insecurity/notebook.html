@@ -1,0 +1,1696 @@
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=9aba9288"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h1 id="Who-Goes-Hungry-in-the-U.S.,-and-Why?">Who Goes Hungry in the U.S., and Why?<a class="anchor-link" href="#Who-Goes-Hungry-in-the-U.S.,-and-Why?">¶</a></h1><p><em>Divya Duraisamy · IST 652 Final Project</em></p>
+<p>About one in seven U.S. households didn't always have enough food in 2024. That number moves with the economy, but it isn't spread evenly. Some regions, some income groups and some kinds of communities carry much more of it than others.</p>
+<p>In this project I joined public data from the USDA, the Bureau of Labor Statistics and the CDC to look at food insecurity from three distances: the whole country over time, states by income, and individual counties.</p>
+<p><strong>What I asked</strong></p>
+<ol>
+<li>How has food insecurity changed nationally since 2001, and how does it differ across the Northeast, Midwest, South and West?</li>
+<li>How do obesity rates differ by income, and has that gap changed over time?</li>
+<li>Across counties, how does food insecurity relate to unemployment, to how rural a place is, and to income?</li>
+</ol>
+<blockquote>
+<p><strong>What "food insecure" means.</strong> The USDA calls a household food insecure when, at some point in the year, it didn't have enough money or other resources to get enough food for everyone. <em>Very low food security</em> is the most severe level, when people actually ate less or skipped meals.</p>
+</blockquote>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=65d0ccb0"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="The-data">The data<a class="anchor-link" href="#The-data">¶</a></h2><table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th>Source</th>
+<th>Level</th>
+<th>What I used it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Food security, all households, 2001–2024</td>
+<td>USDA Economic Research Service</td>
+<td>National and Census region</td>
+<td>Trends over time, regional comparison</td>
+</tr>
+<tr>
+<td>Food Environment Atlas</td>
+<td>USDA Economic Research Service</td>
+<td>County</td>
+<td>Food insecurity, income, poverty, food access, SNAP and WIC</td>
+</tr>
+<tr>
+<td>Local Area Unemployment Statistics, 2024</td>
+<td>Bureau of Labor Statistics</td>
+<td>County</td>
+<td>Unemployment rate</td>
+</tr>
+<tr>
+<td>Rural-Urban Continuum Codes, 2023</td>
+<td>USDA Economic Research Service</td>
+<td>County</td>
+<td>How rural or urban each county is (1 = big metro, 9 = most rural)</td>
+</tr>
+<tr>
+<td>Nutrition, Physical Activity and Obesity (BRFSS)</td>
+<td>CDC, through its open data API</td>
+<td>State</td>
+<td>Adult obesity by income</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=87906f0c">
+<div class="input">
+<div class="prompt input_prompt">In [1]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="c1"># The data files sit in the same folder as this notebook.</span>
+<span class="n">FOOD_SECURITY_FILE</span> <span class="o">=</span> <span class="s2">"foodsecurity-all-households-2024.csv"</span>
+<span class="n">FOOD_ATLAS_FILE</span> <span class="o">=</span> <span class="s2">"StateAndCountyData.csv"</span>
+<span class="n">UNEMPLOYMENT_FILE</span> <span class="o">=</span> <span class="s2">"laucnty24.xlsx"</span>
+<span class="n">RURAL_URBAN_FILE</span> <span class="o">=</span> <span class="s2">"Ruralurbancontinuumcodes2023.csv"</span>
+<span class="n">CDC_OBESITY_URL</span> <span class="o">=</span> <span class="s2">"https://data.cdc.gov/api/views/hn4x-zwk7/rows.json?accessType=DOWNLOAD"</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s2">"figure.dpi"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s2">"text.parse_math"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># show "$" in labels as a plain dollar sign</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=acf98bd9"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="Part-1:-The-national-picture">Part 1: The national picture<a class="anchor-link" href="#Part-1:-The-national-picture">¶</a></h2><h3 id="Loading-the-national-numbers">Loading the national numbers<a class="anchor-link" href="#Loading-the-national-numbers">¶</a></h3><p>The USDA's yearly food security report comes as one table broken down many ways: by household type, race, income, region and more. I gave the columns clear names and made sure the numbers were read as numbers.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=6c740516">
+<div class="input">
+<div class="prompt input_prompt">In [2]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">food_security</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">FOOD_SECURITY_FILE</span><span class="p">)</span>
+<span class="n">food_security</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"Year"</span><span class="p">,</span> <span class="s2">"Household Category"</span><span class="p">,</span> <span class="s2">"Demographics"</span><span class="p">,</span> <span class="s2">"Family Breakdown"</span><span class="p">,</span>
+    <span class="s2">"Total Households"</span><span class="p">,</span>
+    <span class="s2">"Food Secure Households"</span><span class="p">,</span> <span class="s2">"Percent of Food Secure Households"</span><span class="p">,</span>
+    <span class="s2">"Food Insecure Households"</span><span class="p">,</span> <span class="s2">"Percent of Food Insecure Households"</span><span class="p">,</span>
+    <span class="s2">"Low Food Security Households"</span><span class="p">,</span> <span class="s2">"Percent of Low Food Security Households"</span><span class="p">,</span>
+    <span class="s2">"Very Low Food Security Households"</span><span class="p">,</span> <span class="s2">"Percent of Very Low Food Security Households"</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="n">number_columns</span> <span class="o">=</span> <span class="n">food_security</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="mi">4</span><span class="p">:]</span>
+<span class="n">food_security</span><span class="p">[</span><span class="n">number_columns</span><span class="p">]</span> <span class="o">=</span> <span class="n">food_security</span><span class="p">[</span><span class="n">number_columns</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span>
+
+<span class="n">food_security</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[2]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Year</th>
+<th>Household Category</th>
+<th>Demographics</th>
+<th>Family Breakdown</th>
+<th>Total Households</th>
+<th>Food Secure Households</th>
+<th>Percent of Food Secure Households</th>
+<th>Food Insecure Households</th>
+<th>Percent of Food Insecure Households</th>
+<th>Low Food Security Households</th>
+<th>Percent of Low Food Security Households</th>
+<th>Very Low Food Security Households</th>
+<th>Percent of Very Low Food Security Households</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>2001</td>
+<td>All households</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>107824</td>
+<td>96303</td>
+<td>89.3</td>
+<td>11521</td>
+<td>10.7</td>
+<td>8010.0</td>
+<td>7.4</td>
+<td>3511.0</td>
+<td>3.3</td>
+</tr>
+<tr>
+<th>1</th>
+<td>2001</td>
+<td>Household composition</td>
+<td>With children &lt; 18 years</td>
+<td>NaN</td>
+<td>38330</td>
+<td>32141</td>
+<td>83.9</td>
+<td>6189</td>
+<td>16.1</td>
+<td>4744.0</td>
+<td>12.4</td>
+<td>1445.0</td>
+<td>3.8</td>
+</tr>
+<tr>
+<th>2</th>
+<td>2001</td>
+<td>Household composition</td>
+<td>With children &lt; 18 years</td>
+<td>With children &lt; 6 years</td>
+<td>16858</td>
+<td>13920</td>
+<td>82.6</td>
+<td>2938</td>
+<td>17.4</td>
+<td>2304.0</td>
+<td>13.7</td>
+<td>634.0</td>
+<td>3.8</td>
+</tr>
+<tr>
+<th>3</th>
+<td>2001</td>
+<td>Household composition</td>
+<td>With children &lt; 18 years</td>
+<td>Married-couple families</td>
+<td>26182</td>
+<td>23389</td>
+<td>89.3</td>
+<td>2793</td>
+<td>10.7</td>
+<td>2247.0</td>
+<td>8.6</td>
+<td>546.0</td>
+<td>2.1</td>
+</tr>
+<tr>
+<th>4</th>
+<td>2001</td>
+<td>Household composition</td>
+<td>With children &lt; 18 years</td>
+<td>Female head, no spouse</td>
+<td>9080</td>
+<td>6185</td>
+<td>68.1</td>
+<td>2895</td>
+<td>31.9</td>
+<td>2101.0</td>
+<td>23.1</td>
+<td>794.0</td>
+<td>8.7</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=e0032817"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h3 id="How-has-food-insecurity-changed-since-2001?">How has food insecurity changed since 2001?<a class="anchor-link" href="#How-has-food-insecurity-changed-since-2001?">¶</a></h3>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=2e57f90f">
+<div class="input">
+<div class="prompt input_prompt">In [3]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">national</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">food_security</span><span class="p">[</span><span class="n">food_security</span><span class="p">[</span><span class="s2">"Household Category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"All households"</span><span class="p">]</span>
+    <span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"Year"</span><span class="p">)[</span><span class="s2">"Percent of Food Insecure Households"</span><span class="p">]</span>
+<span class="p">)</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">national</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">national</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">axvspan</span><span class="p">(</span><span class="mf">2007.5</span><span class="p">,</span> <span class="mf">2009.5</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"grey"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.15</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"Great Recession"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">axvspan</span><span class="p">(</span><span class="mf">2019.5</span><span class="p">,</span> <span class="mf">2021.5</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"steelblue"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.15</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"COVID-19 relief"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s2">"Food Insecurity in U.S. Households, 2001–2024"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s2">"Year"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s2">"Percent of Households Food Insecure"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s2">"upper left"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_png output_subarea">
+{chart:1}
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=f23a7bf3"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>What I see:</strong> Food insecurity tracks the economy. It sat around 11% in the early 2000s, then jumped to almost 15% with the Great Recession in 2008 and took about ten years to come back down.</p>
+<p>The surprise for me was 2020 and 2021. Even with the pandemic, food insecurity <em>didn't</em> rise. It held at 10.5% and dipped to 10.2%, the lowest in the series. Those were the years of expanded SNAP benefits, the expanded Child Tax Credit and stimulus checks. Once that support ended, the rate climbed to 13.7% by 2024, about a point below its recession-era peak of 14.9%.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=800cb88b"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h3 id="How-do-the-regions-compare?">How do the regions compare?<a class="anchor-link" href="#How-do-the-regions-compare?">¶</a></h3>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=b11d6c20">
+<div class="input">
+<div class="prompt input_prompt">In [4]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">regions</span> <span class="o">=</span> <span class="n">food_security</span><span class="p">[</span><span class="n">food_security</span><span class="p">[</span><span class="s2">"Household Category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Census geographic region"</span><span class="p">]</span>
+<span class="n">region_trends</span> <span class="o">=</span> <span class="n">regions</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span>
+    <span class="n">index</span><span class="o">=</span><span class="s2">"Year"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"Demographics"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"Percent of Food Insecure Households"</span>
+<span class="p">)</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">region_trends</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">region_trends</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">region_trends</span><span class="p">[</span><span class="n">region</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="n">region</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s2">"Food Insecurity Over Time by Geographic Region"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s2">"Year"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s2">"Percent of Food Insecure Households"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s2">"Region"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_png output_subarea">
+{chart:2}
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=51ae2594">
+<div class="input">
+<div class="prompt input_prompt">In [5]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Which region was highest and lowest each year?</span>
+<span class="n">summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
+    <span class="s2">"Highest"</span><span class="p">:</span> <span class="n">region_trends</span><span class="o">.</span><span class="n">idxmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="s2">"Lowest"</span><span class="p">:</span> <span class="n">region_trends</span><span class="o">.</span><span class="n">idxmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+<span class="p">})</span>
+<span class="n">summary</span><span class="o">.</span><span class="n">value_counts</span><span class="p">(</span><span class="s2">"Highest"</span><span class="p">),</span> <span class="n">summary</span><span class="o">.</span><span class="n">value_counts</span><span class="p">(</span><span class="s2">"Lowest"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[5]:</div>
+<div class="output_text output_subarea output_execute_result">
+<pre>(Highest
+ South    24
+ Name: count, dtype: int64,
+ Lowest
+ Northeast    21
+ West          2
+ Midwest       1
+ Name: count, dtype: int64)</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=89bd8e2c"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>What I see:</strong> The South had the highest food insecurity in every one of the 24 years. The Northeast was usually the lowest. All four regions rise and fall together, so the same national forces hit everyone, but the gap between the South and the rest never closes.</p>
+<p>2020 stands out. Every other region's rate went <em>down</em> that year, but the South's went up, from 11.2% to 12.3%. I'd like to look further into why: whether pandemic relief reached Southern households differently, or whether something about how the data was collected that year played a part.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=7fbf896c"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="Part-2:-Obesity-and-income">Part 2: Obesity and income<a class="anchor-link" href="#Part-2:-Obesity-and-income">¶</a></h2><p>Food insecurity and obesity can seem like opposites, but they often show up together. When money is tight, cheaper and more filling foods win out over fresh ones. To see whether health outcomes follow the same economic lines, I pulled the CDC's adult obesity data, broken down by income, straight from its open data API.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=effb186d">
+<div class="input">
+<div class="prompt input_prompt">In [6]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="k">with</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">CDC_OBESITY_URL</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
+    <span class="n">cdc_json</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
+
+<span class="n">column_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">cdc_json</span><span class="p">[</span><span class="s2">"meta"</span><span class="p">][</span><span class="s2">"view"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]]</span>
+<span class="n">cdc</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">cdc_json</span><span class="p">[</span><span class="s2">"data"</span><span class="p">],</span> <span class="n">columns</span><span class="o">=</span><span class="n">column_names</span><span class="p">)</span>
+<span class="n">cdc</span><span class="p">[</span><span class="s2">"Data_Value"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">cdc</span><span class="p">[</span><span class="s2">"Data_Value"</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">cdc_json</span><span class="p">[</span><span class="s2">"meta"</span><span class="p">][</span><span class="s2">"view"</span><span class="p">][</span><span class="s2">"name"</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cdc</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_subarea output_stream output_stdout output_text">
+<pre>Nutrition, Physical Activity, and Obesity - Behavioral Risk Factor Surveillance System
+118,580 rows
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=e5b29a89"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p>The dataset covers many questions, such as physical activity and fruit and vegetable intake. I kept only the adult obesity question and only the rows broken down by income, then dropped the rows where income wasn't reported. Each state reports its own number, so for each year and income group I took the average across the states and territories.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=68e5f71d">
+<div class="input">
+<div class="prompt input_prompt">In [7]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">OBESITY_QUESTION</span> <span class="o">=</span> <span class="s2">"Percent of adults aged 18 years and older who have obesity"</span>
+<span class="n">INCOME_ORDER</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"Less than $15,000"</span><span class="p">,</span> <span class="s2">"$15,000 - $24,999"</span><span class="p">,</span> <span class="s2">"$25,000 - $34,999"</span><span class="p">,</span>
+    <span class="s2">"$35,000 - $49,999"</span><span class="p">,</span> <span class="s2">"$50,000 - $74,999"</span><span class="p">,</span> <span class="s2">"$75,000 or greater"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">obesity_by_income</span> <span class="o">=</span> <span class="n">cdc</span><span class="p">[</span>
+    <span class="p">(</span><span class="n">cdc</span><span class="p">[</span><span class="s2">"Question"</span><span class="p">]</span> <span class="o">==</span> <span class="n">OBESITY_QUESTION</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="p">(</span><span class="n">cdc</span><span class="p">[</span><span class="s2">"StratificationCategory1"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Income"</span><span class="p">)</span>
+<span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">obesity_by_income</span><span class="p">[</span><span class="s2">"income"</span><span class="p">]</span> <span class="o">=</span> <span class="n">obesity_by_income</span><span class="p">[</span><span class="s2">"Income"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">obesity_by_income</span><span class="p">[</span><span class="s2">"Stratification1"</span><span class="p">])</span>
+<span class="n">obesity_by_income</span> <span class="o">=</span> <span class="n">obesity_by_income</span><span class="p">[</span><span class="n">obesity_by_income</span><span class="p">[</span><span class="s2">"income"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"Data not reported"</span><span class="p">]</span>
+
+<span class="n">obesity_trends</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">obesity_by_income</span>
+    <span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s2">"YearStart"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">])[</span><span class="s2">"Data_Value"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="o">.</span><span class="n">unstack</span><span class="p">(</span><span class="s2">"income"</span><span class="p">)</span>
+    <span class="p">[</span><span class="n">INCOME_ORDER</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="n">obesity_trends</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[7]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th>income</th>
+<th>Less than $15,000</th>
+<th>$15,000 - $24,999</th>
+<th>$25,000 - $34,999</th>
+<th>$35,000 - $49,999</th>
+<th>$50,000 - $74,999</th>
+<th>$75,000 or greater</th>
+</tr>
+<tr>
+<th>YearStart</th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>2011</th>
+<td>32.3</td>
+<td>31.0</td>
+<td>29.5</td>
+<td>28.9</td>
+<td>28.4</td>
+<td>23.7</td>
+</tr>
+<tr>
+<th>2012</th>
+<td>32.7</td>
+<td>31.1</td>
+<td>29.1</td>
+<td>29.1</td>
+<td>29.0</td>
+<td>24.4</td>
+</tr>
+<tr>
+<th>2013</th>
+<td>33.1</td>
+<td>32.2</td>
+<td>30.1</td>
+<td>29.9</td>
+<td>29.2</td>
+<td>25.1</td>
+</tr>
+<tr>
+<th>2014</th>
+<td>34.8</td>
+<td>32.4</td>
+<td>30.5</td>
+<td>31.1</td>
+<td>29.9</td>
+<td>25.6</td>
+</tr>
+<tr>
+<th>2015</th>
+<td>35.0</td>
+<td>33.2</td>
+<td>31.9</td>
+<td>30.8</td>
+<td>30.5</td>
+<td>26.0</td>
+</tr>
+<tr>
+<th>2016</th>
+<td>34.4</td>
+<td>33.3</td>
+<td>32.1</td>
+<td>32.1</td>
+<td>31.0</td>
+<td>26.6</td>
+</tr>
+<tr>
+<th>2017</th>
+<td>36.6</td>
+<td>34.4</td>
+<td>32.7</td>
+<td>32.7</td>
+<td>31.3</td>
+<td>27.3</td>
+</tr>
+<tr>
+<th>2018</th>
+<td>36.2</td>
+<td>35.2</td>
+<td>33.0</td>
+<td>32.9</td>
+<td>33.1</td>
+<td>28.9</td>
+</tr>
+<tr>
+<th>2019</th>
+<td>37.1</td>
+<td>35.9</td>
+<td>34.2</td>
+<td>33.8</td>
+<td>32.9</td>
+<td>29.7</td>
+</tr>
+<tr>
+<th>2020</th>
+<td>36.7</td>
+<td>35.6</td>
+<td>35.0</td>
+<td>34.6</td>
+<td>33.9</td>
+<td>29.8</td>
+</tr>
+<tr>
+<th>2021</th>
+<td>39.5</td>
+<td>37.7</td>
+<td>37.1</td>
+<td>35.5</td>
+<td>35.5</td>
+<td>34.3</td>
+</tr>
+<tr>
+<th>2022</th>
+<td>37.4</td>
+<td>38.0</td>
+<td>36.4</td>
+<td>35.8</td>
+<td>35.6</td>
+<td>35.3</td>
+</tr>
+<tr>
+<th>2023</th>
+<td>37.9</td>
+<td>36.7</td>
+<td>36.8</td>
+<td>35.7</td>
+<td>35.5</td>
+<td>34.5</td>
+</tr>
+<tr>
+<th>2024</th>
+<td>37.8</td>
+<td>38.4</td>
+<td>37.2</td>
+<td>36.8</td>
+<td>36.1</td>
+<td>34.6</td>
+</tr>
+<tr>
+<th>2025</th>
+<td>37.3</td>
+<td>39.6</td>
+<td>37.3</td>
+<td>36.0</td>
+<td>35.4</td>
+<td>34.5</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=d7a2078e">
+<div class="input">
+<div class="prompt input_prompt">In [8]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">income_group</span> <span class="ow">in</span> <span class="n">obesity_trends</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">obesity_trends</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">obesity_trends</span><span class="p">[</span><span class="n">income_group</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="n">income_group</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s2">"Obesity Rates Over Time by Income Category"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s2">"Year"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s2">"Percent of Adults with Obesity"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s2">"Income Category"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_png output_subarea">
+{chart:3}
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=2aa4c470"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>What I see:</strong> Obesity rose in every income group between 2011 and 2025. For most of that time, the order was clear: adults earning under $25,000 had the highest rates, and adults earning $75,000 or more had the lowest every single year, about 9 points below the lowest earners in 2011.</p>
+<p>That's a socioeconomic gradient: the less money people have, the worse this health outcome tends to be. It fits the idea that economic disadvantage limits access to healthy food environments, though this data alone can't prove the cause.</p>
+<p>One thing to watch: in 2021, the $75,000-or-more line jumps by about 4.5 points in a single year, and the gap shrinks to around 3 points. 2021 is also the year the BRFSS survey changed its income question, splitting "$75,000 or more" into four higher brackets, so part of that jump may come from the change in measurement rather than a real change in health. I'd be careful comparing the years before and after 2021.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=cbd825b7"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="Part-3:-Counties">Part 3: Counties<a class="anchor-link" href="#Part-3:-Counties">¶</a></h2><h3 id="Building-one-table-of-counties">Building one table of counties<a class="anchor-link" href="#Building-one-table-of-counties">¶</a></h3><p>To look at counties, I combined three datasets that all identify each county by its <strong>FIPS code</strong>: a 5-digit number where the first two digits are the state and the last three are the county. Each file stored it a little differently (some as decimals, some missing leading zeros), so the first step was to make every FIPS code a clean 5-digit string.</p>
+<p><strong>The Food Environment Atlas</strong> comes in "long" format, with one row per county per measure. I reshaped it so each county is one row and each measure is a column.</p>
+<p>The Atlas also marks missing values with placeholder numbers, <code>-8888</code> and <code>-9999</code>. Those need to be turned into real blanks. Otherwise, a county with no data looks like it scored −9,999, which throws off every average and correlation.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=7814ad85">
+<div class="input">
+<div class="prompt input_prompt">In [9]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">food_atlas_long</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">FOOD_ATLAS_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">])</span>
+<span class="n">food_atlas_long</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span> <span class="o">=</span> <span class="n">food_atlas_long</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+
+<span class="n">food_atlas</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">food_atlas_long</span>
+    <span class="o">.</span><span class="n">pivot_table</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"FIPS"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"Variable_Code"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"Value"</span><span class="p">,</span> <span class="n">aggfunc</span><span class="o">=</span><span class="s2">"first"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="n">food_atlas</span> <span class="o">=</span> <span class="n">food_atlas</span><span class="o">.</span><span class="n">replace</span><span class="p">([</span><span class="o">-</span><span class="mi">8888</span><span class="p">,</span> <span class="o">-</span><span class="mi">9999</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">food_atlas</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> counties, </span><span class="si">{</span><span class="n">food_atlas</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> measures"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_subarea output_stream output_stdout output_text">
+<pre>3,156 counties, 304 measures
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=b64f25d4"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>Unemployment (BLS)</strong> gives the state and county parts of the FIPS code in separate columns, so I joined them together.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=80975aa9">
+<div class="input">
+<div class="prompt input_prompt">In [10]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">unemployment</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_excel</span><span class="p">(</span><span class="n">UNEMPLOYMENT_FILE</span><span class="p">)</span>
+<span class="n">unemployment</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"laus_code"</span><span class="p">,</span> <span class="s2">"state_fips"</span><span class="p">,</span> <span class="s2">"county_fips"</span><span class="p">,</span> <span class="s2">"county_name"</span><span class="p">,</span>
+    <span class="s2">"year"</span><span class="p">,</span> <span class="s2">"labor_force"</span><span class="p">,</span> <span class="s2">"employment"</span><span class="p">,</span> <span class="s2">"unemployment"</span><span class="p">,</span> <span class="s2">"unemployment_rate"</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="n">unemployment</span> <span class="o">=</span> <span class="n">unemployment</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"state_fips"</span><span class="p">,</span> <span class="s2">"county_fips"</span><span class="p">])</span>
+<span class="n">unemployment</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">unemployment</span><span class="p">[</span><span class="s2">"state_fips"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="o">+</span> <span class="n">unemployment</span><span class="p">[</span><span class="s2">"county_fips"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">unemployment</span><span class="p">[</span><span class="s2">"unemployment_rate"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">unemployment</span><span class="p">[</span><span class="s2">"unemployment_rate"</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span>
+<span class="n">unemployment</span> <span class="o">=</span> <span class="n">unemployment</span><span class="p">[[</span><span class="s2">"FIPS"</span><span class="p">,</span> <span class="s2">"unemployment_rate"</span><span class="p">]]</span>
+
+<span class="n">unemployment</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[10]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>FIPS</th>
+<th>unemployment_rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>01001</td>
+<td>2.7</td>
+</tr>
+<tr>
+<th>1</th>
+<td>01003</td>
+<td>2.7</td>
+</tr>
+<tr>
+<th>2</th>
+<td>01005</td>
+<td>4.3</td>
+</tr>
+<tr>
+<th>3</th>
+<td>01007</td>
+<td>3.0</td>
+</tr>
+<tr>
+<th>4</th>
+<td>01009</td>
+<td>2.7</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=4987d81b"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>Rural-Urban Continuum Codes</strong> rate every county from 1 (counties in metro areas of a million people or more) to 9 (rural counties not next to a metro area). This file needed a different text encoding (<code>latin1</code>) to open.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=8afb952a">
+<div class="input">
+<div class="prompt input_prompt">In [11]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">rural_urban</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">RURAL_URBAN_FILE</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"latin1"</span><span class="p">)</span>
+<span class="n">rural_urban</span> <span class="o">=</span> <span class="n">rural_urban</span><span class="p">[</span><span class="n">rural_urban</span><span class="p">[</span><span class="s2">"Attribute"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"RUCC_2023"</span><span class="p">]</span>
+<span class="n">rural_urban</span> <span class="o">=</span> <span class="n">rural_urban</span><span class="p">[[</span><span class="s2">"FIPS"</span><span class="p">,</span> <span class="s2">"Value"</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"Value"</span><span class="p">:</span> <span class="s2">"rucc"</span><span class="p">})</span>
+<span class="n">rural_urban</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rural_urban</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="n">rural_urban</span><span class="p">[</span><span class="s2">"rucc"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">rural_urban</span><span class="p">[</span><span class="s2">"rucc"</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"coerce"</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"Int64"</span><span class="p">)</span>
+
+<span class="n">rural_urban</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[11]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>FIPS</th>
+<th>rucc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>1</th>
+<td>01001</td>
+<td>2</td>
+</tr>
+<tr>
+<th>4</th>
+<td>01003</td>
+<td>3</td>
+</tr>
+<tr>
+<th>7</th>
+<td>01005</td>
+<td>6</td>
+</tr>
+<tr>
+<th>10</th>
+<td>01007</td>
+<td>1</td>
+</tr>
+<tr>
+<th>13</th>
+<td>01009</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=6f45901f"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p>Then I joined all three on FIPS. For the charts I kept the 48 contiguous states and Washington, D.C.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=af2fe30e">
+<div class="input">
+<div class="prompt input_prompt">In [12]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">counties</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">food_atlas</span>
+    <span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">unemployment</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"FIPS"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">rural_urban</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"FIPS"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">contiguous</span> <span class="o">=</span> <span class="n">counties</span><span class="p">[</span><span class="o">~</span><span class="n">counties</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="s2">"02"</span><span class="p">,</span> <span class="s2">"15"</span><span class="p">])]</span>  <span class="c1"># leave out Alaska and Hawaii</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">counties</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> counties in all, </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">contiguous</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> in the contiguous U.S."</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_subarea output_stream output_stdout output_text">
+<pre>3,156 counties in all, 3,119 in the contiguous U.S.
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=0e27e705"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<blockquote>
+<p><strong>An important limit.</strong> The Atlas's food insecurity rates (<code>FOODINSEC_21_23</code> and <code>VLFOODSEC_21_23</code>) are <strong>state</strong> estimates, averaged over 2021–2023, that are copied onto every county in the state. The USDA doesn't publish an official county-level rate. So in the charts below, every county in a state shares the same food insecurity number. When I compare counties, I'm really asking how counties with a given unemployment rate, rural status or income are spread across higher- and lower-food-insecurity states.</p>
+</blockquote>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=0b4988cc">
+<div class="input">
+<div class="prompt input_prompt">In [13]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Each state has a single food insecurity value shared by all of its counties</span>
+<span class="n">contiguous</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">contiguous</span><span class="p">[</span><span class="s2">"FIPS"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="p">[:</span><span class="mi">2</span><span class="p">])[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[13]:</div>
+<div class="output_text output_subarea output_execute_result">
+<pre>1</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=e1a903e8"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h3 id="What-moves-together?">What moves together?<a class="anchor-link" href="#What-moves-together?">¶</a></h3><p>With about 300 measures per county, a correlation matrix is too big to read. Instead, I looked at the measures most strongly related to the three things I care about: unemployment, rural status and very low food security. A correlation runs from −1 to 1. Positive means the two go up together, and negative means one goes up as the other goes down.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=3255d546">
+<div class="input">
+<div class="prompt input_prompt">In [14]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">LABELS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"PC_SNAPBEN22"</span><span class="p">:</span> <span class="s2">"SNAP benefits per person, 2022"</span><span class="p">,</span>
+    <span class="s2">"PC_SNAPBEN17"</span><span class="p">:</span> <span class="s2">"SNAP benefits per person, 2017"</span><span class="p">,</span>
+    <span class="s2">"CHILDPOVRATE21"</span><span class="p">:</span> <span class="s2">"Child poverty rate, 2021"</span><span class="p">,</span>
+    <span class="s2">"POVRATE21"</span><span class="p">:</span> <span class="s2">"Poverty rate, 2021"</span><span class="p">,</span>
+    <span class="s2">"PCT_LACCESS_SNAP19"</span><span class="p">:</span> <span class="s2">"SNAP households far from a grocery store, 2019"</span><span class="p">,</span>
+    <span class="s2">"PCT_FREE_LUNCH15"</span><span class="p">:</span> <span class="s2">"Students eligible for free lunch, 2015"</span><span class="p">,</span>
+    <span class="s2">"MEDHHINC21"</span><span class="p">:</span> <span class="s2">"Median household income, 2021"</span><span class="p">,</span>
+    <span class="s2">"RECFACPTH16"</span><span class="p">:</span> <span class="s2">"Recreation facilities per 1,000 people, 2016"</span><span class="p">,</span>
+    <span class="s2">"RECFACPTH20"</span><span class="p">:</span> <span class="s2">"Recreation facilities per 1,000 people, 2020"</span><span class="p">,</span>
+    <span class="s2">"PCT_NHWHITE20"</span><span class="p">:</span> <span class="s2">"Percent non-Hispanic white, 2020"</span><span class="p">,</span>
+    <span class="s2">"PCT_NSLP17"</span><span class="p">:</span> <span class="s2">"School lunch participation, 2017"</span><span class="p">,</span>
+    <span class="s2">"CHIPSTAX_STORES14"</span><span class="p">:</span> <span class="s2">"Chip and pretzel sales tax, 2014"</span><span class="p">,</span>
+    <span class="s2">"SUPERCPTH16"</span><span class="p">:</span> <span class="s2">"Supercenters per 1,000 people, 2016"</span><span class="p">,</span>
+    <span class="s2">"SPECSPTH20"</span><span class="p">:</span> <span class="s2">"Specialty food stores per 1,000 people, 2020"</span><span class="p">,</span>
+    <span class="s2">"GROCPTH20"</span><span class="p">:</span> <span class="s2">"Grocery stores per 1,000 people, 2020"</span><span class="p">,</span>
+    <span class="s2">"WICSPTH16"</span><span class="p">:</span> <span class="s2">"WIC stores per 1,000 people, 2016"</span><span class="p">,</span>
+    <span class="s2">"WICSPTH22"</span><span class="p">:</span> <span class="s2">"WIC stores per 1,000 people, 2022"</span><span class="p">,</span>
+    <span class="s2">"PCT_65OLDER20"</span><span class="p">:</span> <span class="s2">"Percent aged 65 and older, 2020"</span><span class="p">,</span>
+    <span class="s2">"METRO23"</span><span class="p">:</span> <span class="s2">"Metro county (1 = yes)"</span><span class="p">,</span>
+    <span class="s2">"LACCESS_WHITE19"</span><span class="p">:</span> <span class="s2">"White residents far from a grocery store (count), 2019"</span><span class="p">,</span>
+    <span class="s2">"LACCESS_WHITE15"</span><span class="p">:</span> <span class="s2">"White residents far from a grocery store (count), 2015"</span><span class="p">,</span>
+    <span class="s2">"LACCESS_CHILD19"</span><span class="p">:</span> <span class="s2">"Children far from a grocery store (count), 2019"</span><span class="p">,</span>
+    <span class="s2">"LACCESS_CHILD15"</span><span class="p">:</span> <span class="s2">"Children far from a grocery store (count), 2015"</span><span class="p">,</span>
+    <span class="s2">"LACCESS_SENIORS19"</span><span class="p">:</span> <span class="s2">"Seniors far from a grocery store (count), 2019"</span><span class="p">,</span>
+    <span class="s2">"rucc"</span><span class="p">:</span> <span class="s2">"Rural-urban code (9 = most rural)"</span><span class="p">,</span>
+    <span class="s2">"SNAP_PART_RATE19"</span><span class="p">:</span> <span class="s2">"SNAP participation rate, 2019"</span><span class="p">,</span>
+    <span class="s2">"PCH_WIC_17_21"</span><span class="p">:</span> <span class="s2">"Change in WIC participants, 2017–21"</span><span class="p">,</span>
+    <span class="s2">"PCH_SFSP_17_21"</span><span class="p">:</span> <span class="s2">"Change in summer meals participants, 2017–21"</span><span class="p">,</span>
+    <span class="s2">"PCH_SNAP_17_22"</span><span class="p">:</span> <span class="s2">"Change in SNAP participants, 2017–22"</span><span class="p">,</span>
+    <span class="s2">"PCT_SFSP21"</span><span class="p">:</span> <span class="s2">"Summer meals participation, 2021"</span><span class="p">,</span>
+    <span class="s2">"CH_VLFOODSEC_20_23"</span><span class="p">:</span> <span class="s2">"Change in very low food security, 2020–23"</span><span class="p">,</span>
+    <span class="s2">"PCT_WIC17"</span><span class="p">:</span> <span class="s2">"WIC participation, 2017"</span><span class="p">,</span>
+    <span class="s2">"PCT_WICWOMEN16"</span><span class="p">:</span> <span class="s2">"WIC participation among women, 2016"</span><span class="p">,</span>
+    <span class="s2">"VLFOODSEC_18_20"</span><span class="p">:</span> <span class="s2">"Very low food security, 2018–20 (state)"</span><span class="p">,</span>
+    <span class="s2">"FOODINSEC_18_20"</span><span class="p">:</span> <span class="s2">"Food insecurity, 2018–20 (state)"</span><span class="p">,</span>
+    <span class="s2">"unemployment_rate"</span><span class="p">:</span> <span class="s2">"Unemployment rate, 2024"</span><span class="p">,</span>
+    <span class="s2">"VLFOODSEC_21_23"</span><span class="p">:</span> <span class="s2">"Very low food security, 2021–23 (state)"</span><span class="p">,</span>
+    <span class="s2">"FOODINSEC_21_23"</span><span class="p">:</span> <span class="s2">"Food insecurity, 2021–23 (state)"</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="n">correlations</span> <span class="o">=</span> <span class="n">counties</span><span class="o">.</span><span class="n">select_dtypes</span><span class="p">(</span><span class="s2">"number"</span><span class="p">)</span><span class="o">.</span><span class="n">corr</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">strongest</span><span class="p">(</span><span class="n">measure</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">6</span><span class="p">):</span>
+    <span class="n">related</span> <span class="o">=</span> <span class="n">correlations</span><span class="p">[</span><span class="n">measure</span><span class="p">]</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">measure</span><span class="p">)</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
+    <span class="n">top</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">related</span><span class="o">.</span><span class="n">nlargest</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">related</span><span class="o">.</span><span class="n">nsmallest</span><span class="p">(</span><span class="n">n</span><span class="p">)])</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">top</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="k">lambda</span> <span class="n">code</span><span class="p">:</span> <span class="n">LABELS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">code</span><span class="p">,</span> <span class="n">code</span><span class="p">))</span>
+        <span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">.</span><span class="n">to_frame</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Correlation with </span><span class="si">{</span><span class="n">LABELS</span><span class="p">[</span><span class="n">measure</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="p">)</span>
+
+<span class="n">strongest</span><span class="p">(</span><span class="s2">"unemployment_rate"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[14]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Correlation with unemployment rate, 2024</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>SNAP benefits per person, 2022</th>
+<td>0.52</td>
+</tr>
+<tr>
+<th>SNAP benefits per person, 2017</th>
+<td>0.49</td>
+</tr>
+<tr>
+<th>Child poverty rate, 2021</th>
+<td>0.45</td>
+</tr>
+<tr>
+<th>SNAP households far from a grocery store, 2019</th>
+<td>0.43</td>
+</tr>
+<tr>
+<th>Poverty rate, 2021</th>
+<td>0.43</td>
+</tr>
+<tr>
+<th>Students eligible for free lunch, 2015</th>
+<td>0.42</td>
+</tr>
+<tr>
+<th>Median household income, 2021</th>
+<td>-0.31</td>
+</tr>
+<tr>
+<th>Recreation facilities per 1,000 people, 2016</th>
+<td>-0.23</td>
+</tr>
+<tr>
+<th>Percent non-Hispanic white, 2020</th>
+<td>-0.22</td>
+</tr>
+<tr>
+<th>Recreation facilities per 1,000 people, 2020</th>
+<td>-0.21</td>
+</tr>
+<tr>
+<th>School lunch participation, 2017</th>
+<td>-0.19</td>
+</tr>
+<tr>
+<th>Chip and pretzel sales tax, 2014</th>
+<td>-0.19</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=99869ba6"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>Unemployment</strong> lines up with economic hardship: counties with more unemployment get more SNAP benefits per person (0.52) and have more child poverty (0.45) and overall poverty (0.43). They also have lower median household incomes (−0.31). The link to food insecurity is real but weaker (0.22). (The recreation facility numbers come from only about 1,300 counties, because the rest are marked as missing in the Atlas, so I don't lean on them.)</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=16afb83d">
+<div class="input">
+<div class="prompt input_prompt">In [15]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">strongest</span><span class="p">(</span><span class="s2">"rucc"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[15]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Correlation with rural-urban code (9 = most rural)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>Supercenters per 1,000 people, 2016</th>
+<td>0.52</td>
+</tr>
+<tr>
+<th>Specialty food stores per 1,000 people, 2020</th>
+<td>0.46</td>
+</tr>
+<tr>
+<th>WIC stores per 1,000 people, 2016</th>
+<td>0.45</td>
+</tr>
+<tr>
+<th>Grocery stores per 1,000 people, 2020</th>
+<td>0.44</td>
+</tr>
+<tr>
+<th>WIC stores per 1,000 people, 2022</th>
+<td>0.43</td>
+</tr>
+<tr>
+<th>Percent aged 65 and older, 2020</th>
+<td>0.41</td>
+</tr>
+<tr>
+<th>Metro county (1 = yes)</th>
+<td>-0.88</td>
+</tr>
+<tr>
+<th>White residents far from a grocery store (count), 2019</th>
+<td>-0.53</td>
+</tr>
+<tr>
+<th>White residents far from a grocery store (count), 2015</th>
+<td>-0.52</td>
+</tr>
+<tr>
+<th>Children far from a grocery store (count), 2019</th>
+<td>-0.50</td>
+</tr>
+<tr>
+<th>Children far from a grocery store (count), 2015</th>
+<td>-0.49</td>
+</tr>
+<tr>
+<th>Seniors far from a grocery store (count), 2019</th>
+<td>-0.49</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=46941f89"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>Rural status</strong> mostly reflects population size. More rural counties have far fewer people living far from a grocery store, but that's a head count, and rural counties simply have fewer people. They also have <em>more</em> stores per 1,000 residents, because the same handful of stores serves a small population. Rural counties are older too, with a higher share of residents aged 65 and up (0.41).</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=1ed0857d">
+<div class="input">
+<div class="prompt input_prompt">In [16]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">strongest</span><span class="p">(</span><span class="s2">"VLFOODSEC_21_23"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[16]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Correlation with very low food security, 2021–23 (state)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>Food insecurity, 2021–23 (state)</th>
+<td>0.88</td>
+</tr>
+<tr>
+<th>Food insecurity, 2018–20 (state)</th>
+<td>0.66</td>
+</tr>
+<tr>
+<th>Very low food security, 2018–20 (state)</th>
+<td>0.64</td>
+</tr>
+<tr>
+<th>WIC participation among women, 2016</th>
+<td>0.63</td>
+</tr>
+<tr>
+<th>WIC participation, 2017</th>
+<td>0.59</td>
+</tr>
+<tr>
+<th>Change in very low food security, 2020–23</th>
+<td>0.56</td>
+</tr>
+<tr>
+<th>SNAP participation rate, 2019</th>
+<td>-0.38</td>
+</tr>
+<tr>
+<th>Change in WIC participants, 2017–21</th>
+<td>-0.37</td>
+</tr>
+<tr>
+<th>Change in summer meals participants, 2017–21</th>
+<td>-0.34</td>
+</tr>
+<tr>
+<th>Change in SNAP participants, 2017–22</th>
+<td>-0.32</td>
+</tr>
+<tr>
+<th>Summer meals participation, 2021</th>
+<td>-0.31</td>
+</tr>
+<tr>
+<th>Median household income, 2021</th>
+<td>-0.30</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=46eedcc8">
+<div class="input">
+<div class="prompt input_prompt">In [17]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Two numbers mentioned below that aren't in the tables above</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Food insecurity vs unemployment:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">correlations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">,</span> <span class="s2">"unemployment_rate"</span><span class="p">],</span> <span class="mi">2</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Very low food security vs metro county:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">correlations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="s2">"VLFOODSEC_21_23"</span><span class="p">,</span> <span class="s2">"METRO23"</span><span class="p">],</span> <span class="mi">2</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_subarea output_stream output_stdout output_text">
+<pre>Food insecurity vs unemployment: 0.22
+Very low food security vs metro county: -0.03
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=c5d2db0f"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>Very low food security</strong> is most strongly tied to overall food insecurity (0.88) and to the same state's earlier rates, which makes sense because they measure the same thing over time. Among the other measures, it's highest in places with lower median incomes (−0.30) and lower SNAP participation (−0.38). It has almost no relationship with whether a county is metro or rural (−0.03).</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=520f59a7"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h3 id="Unemployment-and-food-insecurity">Unemployment and food insecurity<a class="anchor-link" href="#Unemployment-and-food-insecurity">¶</a></h3>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=5b442e6d">
+<div class="input">
+<div class="prompt input_prompt">In [18]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">plot_data</span> <span class="o">=</span> <span class="n">contiguous</span><span class="p">[[</span><span class="s2">"unemployment_rate"</span><span class="p">,</span> <span class="s2">"FOODINSEC_21_23"</span><span class="p">]]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+    <span class="n">plot_data</span><span class="p">[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">],</span> <span class="n">plot_data</span><span class="p">[</span><span class="s2">"unemployment_rate"</span><span class="p">],</span>
+    <span class="n">alpha</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"lightblue"</span><span class="p">,</span> <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">linewidths</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s2">"Unemployment vs Food Insecurity (Counties)"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s2">"Food Insecurity in the County's State, 2021–23 (%)"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s2">"Unemployment Rate, 2024 (%)"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_png output_subarea">
+{chart:4}
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=0a135d10"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>What I see:</strong> Each vertical stripe is one state, since its counties share a food insecurity rate. There's a loose upward trend: counties in more food-insecure states tend to have somewhat higher unemployment. But the spread is wide. Plenty of states with high food insecurity are full of counties where unemployment is low. Having a job doesn't guarantee having enough food when wages are low, costs are high, or stores are hard to reach.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=87349b56"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h3 id="Rural,-small-town-and-metro-counties">Rural, small-town and metro counties<a class="anchor-link" href="#Rural,-small-town-and-metro-counties">¶</a></h3><p>The nine rural-urban codes made the chart too busy to read, so I grouped them into three: metro (1–3), micropolitan, meaning small cities and towns (4–6), and rural (7–9).</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=d53312af">
+<div class="input">
+<div class="prompt input_prompt">In [19]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">rural_urban_group</span><span class="p">(</span><span class="n">code</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">code</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="s2">"Metro (1–3)"</span>
+    <span class="k">elif</span> <span class="n">code</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="s2">"Micropolitan (4–6)"</span>
+    <span class="k">return</span> <span class="s2">"Rural (7–9)"</span>
+
+<span class="n">plot_data</span> <span class="o">=</span> <span class="n">contiguous</span><span class="p">[[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">,</span> <span class="s2">"rucc"</span><span class="p">]]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">plot_data</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="o">=</span> <span class="n">plot_data</span><span class="p">[</span><span class="s2">"rucc"</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">rural_urban_group</span><span class="p">)</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">color</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+    <span class="p">[</span><span class="s2">"Metro (1–3)"</span><span class="p">,</span> <span class="s2">"Micropolitan (4–6)"</span><span class="p">,</span> <span class="s2">"Rural (7–9)"</span><span class="p">],</span>
+    <span class="p">[</span><span class="s2">"steelblue"</span><span class="p">,</span> <span class="s2">"darkorange"</span><span class="p">,</span> <span class="s2">"firebrick"</span><span class="p">],</span>
+<span class="p">):</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">plot_data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">plot_data</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="o">==</span> <span class="n">group</span><span class="p">,</span> <span class="s2">"FOODINSEC_21_23"</span><span class="p">]</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">group</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">"black"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s2">"Distribution of Food Insecurity by Rural-Urban Category"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s2">"Food Insecurity in the County's State, 2021–23 (%)"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s2">"Number of Counties"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="n">plot_data</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"group"</span><span class="p">)[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">]</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_png output_subarea">
+{chart:5}
+</div>
+</div>
+<div class="output_area">
+<div class="prompt output_prompt">Out[19]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>count</th>
+<th>mean</th>
+<th>std</th>
+<th>min</th>
+<th>25%</th>
+<th>50%</th>
+<th>75%</th>
+<th>max</th>
+</tr>
+<tr>
+<th>group</th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>Metro (1–3)</th>
+<td>1180.0</td>
+<td>12.4</td>
+<td>2.3</td>
+<td>7.4</td>
+<td>10.7</td>
+<td>12.2</td>
+<td>12.9</td>
+<td>18.9</td>
+</tr>
+<tr>
+<th>Micropolitan (4–6)</th>
+<td>653.0</td>
+<td>12.6</td>
+<td>2.4</td>
+<td>7.4</td>
+<td>10.8</td>
+<td>12.3</td>
+<td>13.7</td>
+<td>18.9</td>
+</tr>
+<tr>
+<th>Rural (7–9)</th>
+<td>1276.0</td>
+<td>12.5</td>
+<td>2.6</td>
+<td>7.4</td>
+<td>10.6</td>
+<td>12.4</td>
+<td>13.7</td>
+<td>18.9</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=ba02285c"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>What I see:</strong> Rural counties show up at both the low and high ends of the chart, partly because there are simply more of them. Their spread is slightly wider than metro counties', but the averages are almost the same: about 12.4% for metro and 12.5% for rural. So rural counties aren't more food insecure on average. They're spread across both the most and least food-insecure states.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=a84ceeda"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h3 id="Income">Income<a class="anchor-link" href="#Income">¶</a></h3><p>Finally, I split counties into three equal-sized groups by median household income: low, middle and high.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=13d23100">
+<div class="input">
+<div class="prompt input_prompt">In [20]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">plot_data</span> <span class="o">=</span> <span class="n">contiguous</span><span class="p">[[</span><span class="s2">"MEDHHINC21"</span><span class="p">,</span> <span class="s2">"FOODINSEC_21_23"</span><span class="p">]]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">plot_data</span><span class="p">[</span><span class="s2">"income_group"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">qcut</span><span class="p">(</span>
+    <span class="n">plot_data</span><span class="p">[</span><span class="s2">"MEDHHINC21"</span><span class="p">],</span> <span class="n">q</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="p">[</span><span class="s2">"Low Income"</span><span class="p">,</span> <span class="s2">"Middle Income"</span><span class="p">,</span> <span class="s2">"High Income"</span><span class="p">]</span>
+<span class="p">)</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">color</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">([</span><span class="s2">"Low Income"</span><span class="p">,</span> <span class="s2">"Middle Income"</span><span class="p">,</span> <span class="s2">"High Income"</span><span class="p">],</span>
+                        <span class="p">[</span><span class="s2">"firebrick"</span><span class="p">,</span> <span class="s2">"darkorange"</span><span class="p">,</span> <span class="s2">"steelblue"</span><span class="p">]):</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">plot_data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">plot_data</span><span class="p">[</span><span class="s2">"income_group"</span><span class="p">]</span> <span class="o">==</span> <span class="n">group</span><span class="p">,</span> <span class="s2">"FOODINSEC_21_23"</span><span class="p">]</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">group</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">"black"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s2">"Distribution of Food Insecurity by County Income"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s2">"Food Insecurity in the County's State, 2021–23 (%)"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s2">"Number of Counties"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="n">plot_data</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"income_group"</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">]</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt"></div>
+<div class="output_png output_subarea">
+{chart:6}
+</div>
+</div>
+<div class="output_area">
+<div class="prompt output_prompt">Out[20]:</div>
+<div class="output_html rendered_html output_subarea output_execute_result"><div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>count</th>
+<th>mean</th>
+<th>std</th>
+<th>min</th>
+<th>25%</th>
+<th>50%</th>
+<th>75%</th>
+<th>max</th>
+</tr>
+<tr>
+<th>income_group</th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>Low Income</th>
+<td>1035.0</td>
+<td>13.7</td>
+<td>2.5</td>
+<td>8.6</td>
+<td>11.7</td>
+<td>12.8</td>
+<td>16.2</td>
+<td>18.9</td>
+</tr>
+<tr>
+<th>Middle Income</th>
+<td>1031.0</td>
+<td>12.2</td>
+<td>2.2</td>
+<td>7.4</td>
+<td>10.6</td>
+<td>12.2</td>
+<td>12.9</td>
+<td>18.9</td>
+</tr>
+<tr>
+<th>High Income</th>
+<td>1034.0</td>
+<td>11.6</td>
+<td>2.2</td>
+<td>7.4</td>
+<td>9.9</td>
+<td>11.4</td>
+<td>12.8</td>
+<td>18.9</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=1dfe09ba">
+<div class="input">
+<div class="prompt input_prompt">In [21]:</div>
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Above 14% food insecurity, which income groups are the counties in?</span>
+<span class="n">high_food_insecurity</span> <span class="o">=</span> <span class="n">plot_data</span><span class="p">[</span><span class="n">plot_data</span><span class="p">[</span><span class="s2">"FOODINSEC_21_23"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">14</span><span class="p">]</span>
+<span class="n">high_food_insecurity</span><span class="p">[</span><span class="s2">"income_group"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="prompt output_prompt">Out[21]:</div>
+<div class="output_text output_subarea output_execute_result">
+<pre>income_group
+Low Income       0.58
+Middle Income    0.26
+High Income      0.16
+Name: proportion, dtype: float64</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=876dac8f"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<p><strong>What I see:</strong> This is the clearest pattern in the county data. Low-income counties sit in states averaging 13.7% food insecurity, compared with 11.6% for high-income counties. As food insecurity rises, the mix shifts toward low-income counties. Above 14%, most counties are low income and few are high income.</p>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=936c0d94"><div class="prompt input_prompt">
+</div><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="What-it-adds-up-to">What it adds up to<a class="anchor-link" href="#What-it-adds-up-to">¶</a></h2><p>Looking from three distances, the same story keeps coming back: <strong>food insecurity follows money.</strong></p>
+<ul>
+<li><strong>Nationally,</strong> it rises when the economy falls, as it did in 2008. It can also be pushed down. During the pandemic, expanded benefits held food insecurity at its lowest level in 20 years, and it climbed right back once that help ended.</li>
+<li><strong>Regionally,</strong> the South has had the highest rate every year since 2001.</li>
+<li><strong>For health,</strong> obesity rose for everyone, but adults with the lowest incomes had higher rates than the highest earners every year. The gap was widest before 2021.</li>
+<li><strong>Across counties,</strong> income separates places most clearly. Unemployment is related but explains much less, and rural counties aren't more food insecure on average.</li>
+</ul>
+<p>Together, this tells me food insecurity isn't mainly about individual choices. It's structural, shaped by income, wages and the support systems around people. The 2020–2021 dip is the hopeful part: when support reached households, food insecurity went down.</p>
+<h3 id="What-I'd-do-next">What I'd do next<a class="anchor-link" href="#What-I'd-do-next">¶</a></h3><ul>
+<li>Use county-level estimates (such as Feeding America's <em>Map the Meal Gap</em>) instead of state rates, to see real differences between counties within a state.</li>
+<li>Look into why the South's rate rose in 2020 while every other region's fell.</li>
+<li>Put the county results on a map, to see where low income, low food access and high food insecurity overlap.</li>
+</ul>
+<h3 id="Notes-on-the-data">Notes on the data<a class="anchor-link" href="#Notes-on-the-data">¶</a></h3><ul>
+<li>County food insecurity values are state estimates (see Part 3).</li>
+<li>The years don't all match: food insecurity is from 2021–23, unemployment from 2024, income from 2021 and rural codes from 2023.</li>
+<li>These are correlations. They show what moves together, not what causes what.</li>
+</ul>
+</div>
+</div>
+</div>

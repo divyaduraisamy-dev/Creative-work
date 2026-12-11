@@ -32,7 +32,7 @@ from PIL import Image
 
 import keep_or_toss as kot
 import site_content as content
-from site_content import (Comic, Gallery, Heading, KeepOrToss, Page, Pet, Photo, Project, RecipeFinder, Text, ThoughtsList, Title, Torch,
+from site_content import (Comic, DataStory, Gallery, Heading, KeepOrToss, Page, Pet, Photo, Project, RecipeFinder, Text, ThoughtsList, Title, Torch,
                           WalkButton, WalkPlanner, Waves)
 
 ROOT = Path(__file__).resolve().parent
@@ -142,13 +142,40 @@ def piece_page(piece: Piece) -> Page:
                 members=content.PAGES["thoughts"].members)
 
 
+@dataclass
+class StoryNotebook:
+    """The whole notebook of a DataStory, on its own page (made by story_page)."""
+    story: DataStory
+
+
+def data_stories() -> list[DataStory]:
+    """Every DataStory on the domain's pages (each gets a whole-notebook page)."""
+    return [b for p in domain_pages().values() for b in p.blocks
+            if isinstance(b, DataStory) and content.shown_on(b, "domain")]
+
+
+def story_page(story: DataStory) -> Page:
+    """The page for a DataStory's whole notebook: the notebook, then the waves (no Next link)."""
+    return Page(story.title, story.path, [StoryNotebook(story), Waves()], only="domain", members=story.members)
+
+
+def story_chart(story: DataStory, number: int, prefix: str) -> str:
+    """One of a DataStory's charts as an <img>, with its description and size."""
+    chart = story.charts[number - 1] if number <= len(story.charts) else None
+    source = ROOT / story.folder / "charts" / (chart.image if chart else f"chart-{number}.webp")
+    w, h = image_size(source)
+    return (f'<img src="{prefix}{copy_asset(source, Path(story.folder).name)}" alt="{esc(chart.alt if chart else "")}" '
+            f'width="{w}" height="{h}" loading="lazy" decoding="async">')
+
+
 def page_url(page: Page) -> str:
     return SITE_URL + (page.path + "/" if page.path else "")
 
 
 def search_tags(page: Page, piece: Piece | None = None, app: kot.AppPage | None = None) -> str:
     """Head tags only search engines read: summary, main address, and who the site or piece is by."""
-    summary = piece.description if piece else app.description if app else DESCRIPTIONS[page.path]
+    summary = (piece.description if piece else app.description if app else DESCRIPTIONS.get(page.path)
+               or next(s.description for s in data_stories() if s.path == page.path))
     tags = [f'<meta name="description" content="{esc(summary)}">',
             f'<link rel="canonical" href="{page_url(page)}">']
     if piece:
@@ -610,6 +637,43 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
                          f'<span class="s-visually-hidden"> (opens in a new tab)</span></a></h2>')
             body.append(f'<section class="s-project">{title}'
                         + (f'<p class="s-text">{esc(block.text)}</p>' if block.text else "") + "</section>")
+        elif isinstance(block, DataStory):
+            # Work page card: intro, questions, charts in a sideways row, findings, link to the whole notebook.
+            charts = "".join(
+                f'<figure class="c-story__chart">{story_chart(block, i, prefix)}'
+                f'<figcaption>{esc(chart.caption)}</figcaption></figure>'
+                for i, chart in enumerate(block.charts, start=1))
+            items = lambda texts: "".join(f"<li>{esc(t)}</li>" for t in texts)
+            members = " data-members" if block.members else ""
+            slug = Path(block.path).name
+            link = prefix + block.path + "/"
+            body.append(
+                once("data-story", component("custom-features/data-story.html"))
+                + f'<section class="s-project c-story"{members} aria-labelledby="c-story-{slug}">'
+                f'<h2 class="s-project__title" id="c-story-{slug}">{esc(block.title)}</h2>'
+                f'<div class="c-story__text"><p>{esc(block.intro)}</p>'
+                + (f'<h3 class="c-story__label">What I asked</h3><ul class="c-story__list">{items(block.questions)}</ul>'
+                   if block.questions else "")
+                + "</div>"
+                + (f'<div class="c-story__charts" tabindex="0" role="region" aria-label="Charts from the analysis">{charts}</div>'
+                   '<p class="c-story__hint">Scroll sideways for more charts.</p>' if charts else "")
+                + '<div class="c-story__text">'
+                + (f'<h3 class="c-story__label">What I found</h3><ul class="c-story__list">{items(block.findings)}</ul>'
+                   if block.findings else "")
+                + (f'<p class="c-story__note">{esc(block.note)}</p>' if block.note else "")
+                + f'<p class="c-story__open"><a href="{esc(link)}">{esc(block.link_text)} '
+                '<span aria-hidden="true">→</span></a></p>'
+                + (f'<p class="c-story__sources">{esc(block.sources)}</p>' if block.sources else "")
+                + "</div></section>")
+        elif isinstance(block, StoryNotebook):
+            # The notebook as nbconvert wrote it (export.py), with the site's look and the charts as webp.
+            story = block.story
+            cells = (ROOT / story.folder / "notebook.html").read_text(encoding="utf-8")
+            cells = re.sub(r'<style scoped="">.*?</style>', "", cells, flags=re.S)  # pandas table styles
+            cells = re.sub(r"\{chart:(\d+)\}", lambda m: story_chart(story, int(m.group(1)), prefix), cells)
+            back = f'<p class="c-notebook__back"><a href="{pages["work"]}" data-go="work">← Work</a></p>'
+            body.append(once("data-story", component("custom-features/data-story.html"))
+                        + f'<article class="c-notebook">{back}{cells}{back}</article>')
         elif isinstance(block, ThoughtsList):
             items = "".join(
                 f'<li><a href="{prefix}thoughts/{pc.slug}/"><span class="s-thoughts__title">{esc(pc.title)}</span></a>'
@@ -699,7 +763,7 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
             body.append(once("walk-forecast", component("custom-features/walk-forecast.html")))
             start.append(f'CustomWalkForecast.init("c-walk-forecast", {json.dumps({"table": table})});')
         elif isinstance(block, Waves):
-            if not piece and not app:
+            if not piece and not app and name in domain_pages():
                 markup, inits = next_links(name, pages)
                 body.append(markup)
                 start.extend(inits)
@@ -780,6 +844,11 @@ def main() -> None:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "index.html").write_text(render_page(name, page, piece), encoding="utf-8")
         print(f"wrote {(folder / 'index.html').relative_to(ROOT)}")
+    for story in data_stories():
+        folder = OUT / story.path
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(render_page(f"story-{Path(story.path).name}", story_page(story)), encoding="utf-8")
+        print(f"wrote {(folder / 'index.html').relative_to(ROOT)}")
     app_pages = kot.pages(kot_site(), app_report)
     for app in app_pages:
         folder = OUT / app.path
@@ -798,6 +867,7 @@ def main() -> None:
     urls += "".join(f"  <url><loc>{page_url(piece_page(pc))}</loc><lastmod>{pc.day.isoformat()}</lastmod></url>\n"
                     for pc in published if not piece_page(pc).members)
     urls += "".join(f"  <url><loc>{page_url(app_page(a))}</loc></url>\n" for a in app_pages if not kot.c.MEMBERS_ONLY)
+    urls += "".join(f"  <url><loc>{page_url(story_page(s))}</loc></url>\n" for s in data_stories() if not s.members)
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      f"{urls}</urlset>\n", encoding="utf-8")
