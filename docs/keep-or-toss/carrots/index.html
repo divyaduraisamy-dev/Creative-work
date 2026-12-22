@@ -756,6 +756,16 @@
     .c-site-header:has(.c-site-header__menu > :nth-child(6)) { --space-menu-gap: calc(8vw - 44px); }
   }
 
+  /* Seven links (Studio added): a touch closer again where six only just fitted (640-767px, and
+     1200-1439px where the usual 6vw gaps come back). */
+  @media (min-width: 640px) and (max-width: 767px) {
+    .c-site-header:has(.c-site-header__menu > :nth-child(7)) { --text-link: 11px; --space-menu-gap: clamp(6px, calc(10vw - 56px), 32px); }
+    .c-site-header__menu:has(> :nth-child(7)) .c-site-header__link { letter-spacing: 0.03em; }
+  }
+  @media (min-width: 1200px) and (max-width: 1439px) {
+    .c-site-header:has(.c-site-header__menu > :nth-child(7)) { --space-menu-gap: calc(5vw - 6px); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .c-site-header *,
     .c-site-header__contact,
@@ -781,6 +791,7 @@
       <a data-members class="c-site-header__link" href="../../moments/" data-go="moments">Moments</a>
       <a class="c-site-header__link" href="../../kovu/" data-go="kovu">KOVU</a>
       <a data-members class="c-site-header__link" href="../../thoughts/" data-go="thoughts">Thoughts</a>
+      <a data-members class="c-site-header__link" href="../../studio/" data-go="studio">Studio</a>
       <button class="c-site-header__link" type="button" data-contact-toggle aria-expanded="false" aria-controls="c-site-header-contact">Contact</button>
     </nav>
     <a class="c-site-header__cell c-site-header__icon" href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)" data-linkedin>in</a>
@@ -846,7 +857,7 @@
 <script>
 CustomLogoLoader.init("c-logo-loader", CustomPasswordGate.pending() ? { dockTo: "c-gate-logo" } : {});
 CustomPasswordGate.init("c-password-gate", {"hash": "e7ce5365ab68cda9271032c5d95b2f5034958869a0438a8e31fae9b48abed77f", "salt": "divyaduraisamy.org password page", "iterations": 200000, "home": "../../"});
-CustomSiteHeader.init("c-site-header", {"linkedin": "https://www.linkedin.com/in/divya-duraisamy-936b94260/", "email": "bW9jLmxpYW1nQGtyb3d5bWFzaWFydWRheXZpZA==", "page": "keep-or-toss", "pages": {"home": "../../", "work": "../../work/", "moments": "../../moments/", "kovu": "../../kovu/", "thoughts": "../../thoughts/"}});
+CustomSiteHeader.init("c-site-header", {"linkedin": "https://www.linkedin.com/in/divya-duraisamy-936b94260/", "email": "bW9jLmxpYW1nQGtyb3d5bWFzaWFydWRheXZpZA==", "page": "keep-or-toss", "pages": {"home": "../../", "work": "../../work/", "moments": "../../moments/", "kovu": "../../kovu/", "thoughts": "../../thoughts/", "studio": "../../studio/"}});
 KeepOrToss.init();
 WodWaves.init("c-wave-field"); WodWaves.enableCursor("c-wave-field");
 </script>

@@ -755,6 +755,16 @@
     .c-site-header:has(.c-site-header__menu > :nth-child(6)) { --space-menu-gap: calc(8vw - 44px); }
   }
 
+  /* Seven links (Studio added): a touch closer again where six only just fitted (640-767px, and
+     1200-1439px where the usual 6vw gaps come back). */
+  @media (min-width: 640px) and (max-width: 767px) {
+    .c-site-header:has(.c-site-header__menu > :nth-child(7)) { --text-link: 11px; --space-menu-gap: clamp(6px, calc(10vw - 56px), 32px); }
+    .c-site-header__menu:has(> :nth-child(7)) .c-site-header__link { letter-spacing: 0.03em; }
+  }
+  @media (min-width: 1200px) and (max-width: 1439px) {
+    .c-site-header:has(.c-site-header__menu > :nth-child(7)) { --space-menu-gap: calc(5vw - 6px); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .c-site-header *,
     .c-site-header__contact,
@@ -780,6 +790,7 @@
       <a data-members class="c-site-header__link" href="../moments/" data-go="moments">Moments</a>
       <a class="c-site-header__link" href="../kovu/" data-go="kovu">KOVU</a>
       <a data-members class="c-site-header__link" href="../thoughts/" data-go="thoughts">Thoughts</a>
+      <a data-members class="c-site-header__link" href="../studio/" data-go="studio">Studio</a>
       <button class="c-site-header__link" type="button" data-contact-toggle aria-expanded="false" aria-controls="c-site-header-contact">Contact</button>
     </nav>
     <a class="c-site-header__cell c-site-header__icon" href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)" data-linkedin>in</a>
@@ -801,7 +812,7 @@
 <h1>Thoughts</h1>
 <p class="s-text">I hope to document the work I’ve done to enhance health equity. I want to document my perspective and reveal how it changes over time. Maybe it will lead me to understand why I think the way I do. I want this to serve as a mix between a collection of memories and life work.</p>
 <ul class="s-thoughts"><li><a href="../thoughts/legacy/"><span class="s-thoughts__title">Legacy</span></a><time datetime="2026-09-29">September 29, 2026</time><p class="s-text">Who decides what actions live on in history?</p><p class="s-text">Leaves may never see the light they need.<br>Still, nutrients get sent their way,<br>As if hope for light is never lost.</p><p class="s-text">Some fight for their light,<br>Not caring what it costs others.<br>Some reach the light,<br>But get overtaken.</p><p class="s-text">Brief moments of light,<br>Earned or given,<br>Is how history is made.</p></li><li><a href="../thoughts/perspective/"><span class="s-thoughts__title">Perspective</span></a><time datetime="2025-04-12">April 12, 2025</time><p class="s-text">I’ve watched as people live their lives, me assuming things about them and them assuming things about me. When someone tells you to look at life in a different light, they are really telling you to imagine what you cannot see.</p></li></ul>
-<p class="s-next-wrap"><button class="s-next" id="s-next" type="button" data-open-contact>Next: Contact <span class="s-next__arrow" aria-hidden="true">→</span></button></p>
+<p class="s-next-wrap" data-members><a class="s-next" id="s-next" href="../studio/" data-go="studio">Next: Studio <span class="s-next__arrow" aria-hidden="true">→</span></a></p><p class="s-next-wrap" data-guest-only><button class="s-next" id="s-next-guest" type="button" data-open-contact>Next: Contact <span class="s-next__arrow" aria-hidden="true">→</span></button></p>
 <style>
   .c-waves {
     --color-bg: #000000;
@@ -847,8 +858,9 @@
 <script>
 CustomLogoLoader.init("c-logo-loader", CustomPasswordGate.pending() ? { dockTo: "c-gate-logo" } : {});
 CustomPasswordGate.init("c-password-gate", {"hash": "e7ce5365ab68cda9271032c5d95b2f5034958869a0438a8e31fae9b48abed77f", "salt": "divyaduraisamy.org password page", "iterations": 200000, "home": "../"});
-CustomSiteHeader.init("c-site-header", {"linkedin": "https://www.linkedin.com/in/divya-duraisamy-936b94260/", "email": "bW9jLmxpYW1nQGtyb3d5bWFzaWFydWRheXZpZA==", "page": "thoughts", "pages": {"home": "../", "work": "../work/", "moments": "../moments/", "kovu": "../kovu/", "thoughts": "../thoughts/"}});
+CustomSiteHeader.init("c-site-header", {"linkedin": "https://www.linkedin.com/in/divya-duraisamy-936b94260/", "email": "bW9jLmxpYW1nQGtyb3d5bWFzaWFydWRheXZpZA==", "page": "thoughts", "pages": {"home": "../", "work": "../work/", "moments": "../moments/", "kovu": "../kovu/", "thoughts": "../thoughts/", "studio": "../studio/"}});
 CustomNextLink.init("s-next");
+CustomNextLink.init("s-next-guest");
 WodWaves.init("c-wave-field"); WodWaves.enableCursor("c-wave-field");
 </script>
 </body>
