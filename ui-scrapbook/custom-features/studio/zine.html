@@ -1,0 +1,318 @@
+<!--
+  Component: zine (Studio tool: Zine Maker)
+  What it does: build a zine page by page (a picture, words, or both on each page), see it in reading
+             order and as the printed sheets, and download a PDF that's ready to print and fold.
+             Kinds: the 8 page mini zine from one sheet, folded and stapled booklets, quarter size
+             booklets (cut and stack) and accordion folds, on Letter, A4, Tabloid or A3 paper.
+             A picture can fill the page, show whole, or repeat as a pattern. Blank pages are listed
+             above the download button, with a button to edit each one.
+             The zine is saved in the browser as you go, and can be saved to a project file.
+  Hooks:     id="t-zine" (StudioZine.init("t-zine")), data-module="StudioZine".
+             Script: studio/zine.js, with studio/studio-core.js. Styles: studio/studio.css + below.
+-->
+<style>
+  .t-zine .t-zine-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .t-zine .t-zine-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+  .t-zine .t-zine-tabs [role="tab"] {
+    min-height: 2.6rem;
+    padding: 0.35rem 0.95rem;
+    border: 1.5px solid var(--t-line);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .t-zine .t-zine-tabs [role="tab"][aria-selected="true"] {
+    background: var(--page-fg);
+    border-color: var(--page-fg);
+    color: var(--page-bg);
+  }
+
+  .t-zine .t-zine-editframe { min-height: 20rem; }
+  .t-zine .t-zine-editframe canvas { touch-action: none; }
+  .t-zine .t-zine-editframe canvas.is-movable { cursor: grab; }
+  .t-zine .t-zine-editframe canvas.is-dragging { cursor: grabbing; }
+  .t-zine .t-zine-editframe.is-over { outline: 2px dashed var(--page-fg); outline-offset: -0.5rem; }
+
+  .t-zine .t-zine-strip {
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0.25rem 0.75rem;
+    display: flex;
+    gap: 0.6rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .t-zine .t-zine-strip li { flex: none; }
+
+  .t-zine .t-zine-thumb {
+    display: grid;
+    justify-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.4rem 0.3rem;
+    border: 2px solid transparent;
+    border-radius: 0.7rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .t-zine .t-zine-thumb:hover { background: var(--t-soft); }
+  .t-zine .t-zine-thumb[aria-pressed="true"] { border-color: var(--page-fg); }
+  .t-zine .t-zine-thumb.is-over { outline: 2px dashed var(--page-fg); }
+
+  .t-zine .t-zine-thumb canvas {
+    display: block;
+    background: var(--t-paper);
+    box-shadow: 0 0.2rem 0.7rem rgba(0, 0, 0, 0.35);
+  }
+
+  .t-zine .t-zine-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2rem;
+    align-items: flex-end;
+  }
+
+  .t-zine .t-zine-gallery--sheets { flex-direction: column; align-items: stretch; }
+
+  .t-zine .t-zine-gallery figure {
+    margin: 0;
+    display: grid;
+    justify-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
+  }
+
+  .t-zine .t-zine-gallery canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    background: var(--t-paper);
+    box-shadow: 0 0.3rem 1.2rem rgba(0, 0, 0, 0.35);
+  }
+
+  .t-zine .t-zine-gallery figcaption { font-size: 0.85rem; opacity: 0.85; text-align: center; }
+
+  .t-zine .t-zine-steps {
+    margin: 0;
+    padding-left: 1.3rem;
+    display: grid;
+    gap: 0.45rem;
+    font-size: 0.95rem;
+  }
+
+  .t-zine .t-zine-note { padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: var(--t-soft); font-size: 0.9rem; }
+  .t-zine .t-zine-warn { color: var(--t-error); font-size: 0.9rem; }
+  .t-zine .t-zine-picture { display: grid; gap: 0.85rem; }
+  .t-zine .t-zine-colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .t-zine .t-zine-blank { display: grid; gap: 0.6rem; padding: 0.75rem 0.85rem; border: 1.5px dashed var(--t-line); border-radius: 0.7rem; font-size: 0.95rem; }
+  .t-zine .t-zine-blank a, .t-zine .t-zine-picture a { color: inherit; text-underline-offset: 0.2em; }
+  .t-zine .t-zine-thumb.is-blank canvas { outline: 2px dashed var(--t-line); outline-offset: 2px; }
+  .t-zine #t-zine-page-title:focus { outline: none; }
+  .t-zine #t-zine-page-title:focus-visible { outline: 3px solid var(--page-fg); outline-offset: 3px; }
+
+  /* Phones and tablets: the preview comes right after "Your zine", above the page's controls. */
+  @media (max-width: 1023px) {
+    .t-zine .t-controls { display: contents; }
+    .t-zine .t-controls > :first-child { order: 1; }
+    .t-zine .t-stage { order: 2; }
+    .t-zine .t-controls > :nth-child(n + 2) { order: 3; }
+  }
+</style>
+
+<div class="t-app t-zine" id="t-zine" data-source="custom" data-module="StudioZine">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-zine-setup-title">
+      <h2 id="t-zine-setup-title">Your zine</h2>
+      <div class="t-field">
+        <label for="t-zine-title">Name</label>
+        <input type="text" id="t-zine-title" maxlength="80" autocomplete="off" spellcheck="true">
+        <p class="t-hint">Used for the file name.</p>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Kind of zine</legend>
+        <label><input type="radio" name="t-zine-format" value="mini" checked><span>8 page mini zine</span></label>
+        <label><input type="radio" name="t-zine-format" value="booklet"><span>Folded booklet</span></label>
+        <label><input type="radio" name="t-zine-format" value="quarter"><span>Quarter size booklet</span></label>
+        <label><input type="radio" name="t-zine-format" value="accordion"><span>Accordion</span></label>
+      </fieldset>
+      <p class="t-hint" id="t-zine-format-hint"></p>
+      <div class="t-row">
+        <div class="t-field">
+          <label for="t-zine-paper">Paper</label>
+          <select id="t-zine-paper"></select>
+        </div>
+        <div class="t-field">
+          <label for="t-zine-count">Pages</label>
+          <select id="t-zine-count"></select>
+        </div>
+      </div>
+      <p class="t-hint" id="t-zine-size-hint"></p>
+      <label class="t-check"><input type="checkbox" id="t-zine-border" checked> White border around pictures</label>
+      <label class="t-check"><input type="checkbox" id="t-zine-numbers"> Page numbers</label>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-zine-page-title">
+      <h2 id="t-zine-page-title" tabindex="-1">Front cover</h2>
+
+      <div class="t-drop" id="t-zine-drop">
+        <input type="file" id="t-zine-file" class="t-visually-hidden">
+        <label for="t-zine-file" class="t-btn t-btn--small" id="t-zine-file-label">Choose a picture</label>
+        <p>or drop or paste one here. Drop several to fill the next empty pages.</p>
+      </div>
+
+      <div class="t-zine-picture" id="t-zine-picture" hidden>
+        <fieldset class="t-choices">
+          <legend>Picture</legend>
+          <label><input type="radio" name="t-zine-fit" value="fill" checked><span>Fill the page</span></label>
+          <label><input type="radio" name="t-zine-fit" value="fit"><span>Show all of it</span></label>
+          <label><input type="radio" name="t-zine-fit" value="pattern"><span>Repeat as a pattern</span></label>
+        </fieldset>
+        <div class="t-field" id="t-zine-across-field" hidden>
+          <label for="t-zine-across">How many across</label>
+          <div class="t-range"><input type="range" id="t-zine-across" min="1" max="10" step="1" value="3"><output for="t-zine-across" id="t-zine-across-out"></output></div>
+          <p class="t-hint">For fancier repeats (half drop, brick, mirror or scatter), make a pattern in <a href="../patterns/">Pattern Maker</a> and add its tile here.</p>
+        </div>
+        <div class="t-field" id="t-zine-zoom-field">
+          <label for="t-zine-zoom">Zoom</label>
+          <div class="t-range"><input type="range" id="t-zine-zoom" min="1" max="3" step="0.01" value="1"><output for="t-zine-zoom" id="t-zine-zoom-out"></output></div>
+        </div>
+        <div class="t-row" id="t-zine-pan-row">
+          <div class="t-field">
+            <label for="t-zine-panx">Left or right</label>
+            <input type="range" id="t-zine-panx" min="-1" max="1" step="0.01" value="0">
+          </div>
+          <div class="t-field">
+            <label for="t-zine-pany">Up or down</label>
+            <input type="range" id="t-zine-pany" min="-1" max="1" step="0.01" value="0">
+          </div>
+        </div>
+        <p class="t-hint" id="t-zine-drag-hint">You can also drag the picture on the page.</p>
+        <div class="t-actions">
+          <button type="button" class="t-btn t-btn--small" id="t-zine-rotate">Turn picture</button>
+          <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-zine-remove-picture">Remove picture</button>
+        </div>
+      </div>
+
+      <div class="t-field">
+        <label for="t-zine-text">Words</label>
+        <textarea id="t-zine-text" rows="4" spellcheck="true"></textarea>
+        <p class="t-zine-warn" id="t-zine-text-warn" aria-live="polite"></p>
+      </div>
+      <div class="t-field">
+        <label for="t-zine-font">Font</label>
+        <select id="t-zine-font"></select>
+      </div>
+      <div class="t-field">
+        <label for="t-zine-size">Size</label>
+        <div class="t-range"><input type="range" id="t-zine-size" min="8" max="96" step="1" value="18"><output for="t-zine-size" id="t-zine-size-out"></output></div>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Line up</legend>
+        <label><input type="radio" name="t-zine-align" value="left"><span>Left</span></label>
+        <label><input type="radio" name="t-zine-align" value="center" checked><span>Center</span></label>
+        <label><input type="radio" name="t-zine-align" value="right"><span>Right</span></label>
+      </fieldset>
+      <fieldset class="t-choices">
+        <legend>Place</legend>
+        <label><input type="radio" name="t-zine-place" value="top"><span>Top</span></label>
+        <label><input type="radio" name="t-zine-place" value="middle" checked><span>Middle</span></label>
+        <label><input type="radio" name="t-zine-place" value="bottom"><span>Bottom</span></label>
+      </fieldset>
+      <label class="t-check"><input type="checkbox" id="t-zine-box"> White box behind the words</label>
+      <div class="t-zine-colors">
+        <div class="t-field">
+          <label for="t-zine-color">Word color</label>
+          <input type="color" id="t-zine-color" value="#111111">
+        </div>
+        <div class="t-field">
+          <label for="t-zine-bg">Page color</label>
+          <input type="color" id="t-zine-bg" value="#ffffff">
+        </div>
+      </div>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-zine-earlier">Move page earlier</button>
+        <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-zine-later">Move page later</button>
+        <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-zine-clear">Clear page</button>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-zine-print-title">
+      <h2 id="t-zine-print-title">Print</h2>
+      <fieldset class="t-choices">
+        <legend>Quality</legend>
+        <label><input type="radio" name="t-zine-quality" value="200"><span>Standard</span></label>
+        <label><input type="radio" name="t-zine-quality" value="300" checked><span>High</span></label>
+      </fieldset>
+      <label class="t-check"><input type="checkbox" id="t-zine-folds" checked> Show fold lines</label>
+      <label class="t-check"><input type="checkbox" id="t-zine-cuts" checked> Show cut lines</label>
+      <div class="t-zine-blank" id="t-zine-blank" hidden>
+        <p id="t-zine-blank-text"></p>
+        <div class="t-actions" id="t-zine-blank-list"></div>
+        <p class="t-hint">To fill one, add a picture or one of my drawings, or choose “Repeat as a pattern” to tile it across the page. For fancier repeats, make a pattern in <a href="../patterns/">Pattern Maker</a> and add its tile.</p>
+      </div>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-zine-pdf">Download PDF</button>
+      </div>
+      <h3>How to print and fold</h3>
+      <p class="t-hint" id="t-zine-sheets-hint"></p>
+      <ol class="t-zine-steps" id="t-zine-steps"></ol>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-zine-keep-title">
+      <h2 id="t-zine-keep-title">Keep your zine</h2>
+      <p class="t-hint" id="t-zine-saved" aria-live="polite">Your zine is saved in this browser as you go.</p>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--small" id="t-zine-save-file">Save project file</button>
+        <input type="file" id="t-zine-open-file" class="t-visually-hidden" accept=".json,application/json">
+        <label for="t-zine-open-file" class="t-btn t-btn--small">Open project file</label>
+        <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-zine-reset">Start over</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <div class="t-zine-toolbar">
+      <div class="t-zine-tabs" role="tablist" aria-label="What to show">
+        <button type="button" role="tab" id="t-zine-tab-edit" data-view="edit" aria-selected="true" aria-controls="t-zine-view-edit">Edit pages</button>
+        <button type="button" role="tab" id="t-zine-tab-read" data-view="read" aria-selected="false" aria-controls="t-zine-view-read" tabindex="-1">Reading order</button>
+        <button type="button" role="tab" id="t-zine-tab-sheets" data-view="sheets" aria-selected="false" aria-controls="t-zine-view-sheets" tabindex="-1">Printed sheets</button>
+      </div>
+      <button type="button" class="t-btn t-btn--primary t-btn--small" id="t-zine-pdf-top">Download PDF</button>
+    </div>
+
+    <div class="t-zine-view" id="t-zine-view-edit" role="tabpanel" aria-labelledby="t-zine-tab-edit">
+      <div class="t-stage__frame t-zine-editframe" id="t-zine-editframe">
+        <canvas id="t-zine-canvas" class="t-paper" role="img" aria-label="Preview of the front cover"></canvas>
+      </div>
+      <ol class="t-zine-strip" id="t-zine-strip" aria-label="Pages: choose one to edit, or drop a picture on it"></ol>
+    </div>
+
+    <div class="t-zine-view" id="t-zine-view-read" role="tabpanel" aria-labelledby="t-zine-tab-read" hidden>
+      <p class="t-hint">The zine page by page, the way it reads once it's folded.</p>
+      <div class="t-zine-gallery" id="t-zine-spreads"></div>
+    </div>
+
+    <div class="t-zine-view" id="t-zine-view-sheets" role="tabpanel" aria-labelledby="t-zine-tab-sheets" hidden>
+      <p class="t-hint" id="t-zine-sheets-note">The sheets as they print. Some pages are upside down or out of order on purpose: folding puts them right.</p>
+      <div class="t-zine-gallery t-zine-gallery--sheets" id="t-zine-sheets"></div>
+    </div>
+
+    <p class="t-status" id="t-zine-status" role="status" aria-live="polite"></p>
+  </div>
+</div>

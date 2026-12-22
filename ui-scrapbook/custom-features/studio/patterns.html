@@ -1,0 +1,250 @@
+<!--
+  Component: patterns (Studio tool: Pattern Maker, divyaduraisamy.org/studio/patterns/)
+  What it does: repeats one to eight drawings into a seamless tile: grid, half drop, brick, mirror or
+             scatter (random from a seed, so the preview and the download match). Drawings on white
+             paper can lose their white background (flooded in from the edges). The preview shows
+             the tile repeated, or the printable page. Downloads: the tile as a PNG (a clear
+             background stays clear), and a page as a PDF or PNG (Letter or A4, tile width in inches).
+  Hooks:     id="t-patterns" (StudioPatterns.init("t-patterns")), data-module="StudioPatterns".
+             Ids inside start with t-patterns-: drop + file, drawings, clean-field + clean,
+             tolerance-field + tolerance, size, spacing, rotation, scatter-fields (turn, vary),
+             shuffle-row + shuffle, bg-field + bg-color, ink-fields (ink-color, solid), paper,
+             inches, page-hint, download-tile / -pdf / -png, viewbar, outline, frame, canvas, empty,
+             status, cropper (the crop dialog: crop-canvas, crop-left / -right / -top / -bottom,
+             crop-square, crop-use / -reset / -cancel, crop-size).
+             Radio groups (name): t-patterns-repeat, -bg, -ink, -tilepx, -view.
+             Script: studio/patterns.js, with studio/studio-core.js. Styles: studio/studio.css + below.
+-->
+<style>
+  .t-patterns .t-patterns-drawings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+    gap: 0.75rem 0.6rem;
+  }
+  .t-patterns .t-patterns-drawing { display: grid; gap: 0.35rem; margin: 0; }
+  .t-patterns .t-patterns-thumb {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    padding: 0.35rem;
+    border: 1.5px solid var(--t-faint);
+    border-radius: 0.6rem;
+    overflow: hidden;
+  }
+  .t-patterns .t-patterns-thumb canvas { display: block; max-width: 100%; max-height: 100%; }
+  .t-patterns .t-patterns-drawing .t-btn { width: 100%; padding-inline: 0.4rem; }
+
+  .t-patterns .t-patterns-color { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+  .t-patterns .t-patterns-color input[type="color"] { width: 4.5rem; flex: none; }
+  .t-patterns .t-patterns-sub { display: grid; gap: 0.9rem; }
+
+  .t-patterns .t-patterns-viewbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.25rem;
+  }
+  .t-patterns .t-patterns-frame.is-repeat { padding: 0; min-height: 0; overflow: hidden; }
+  .t-patterns .t-patterns-frame.is-repeat > canvas { width: 100%; max-width: none; height: auto; }
+  .t-patterns .t-patterns-frame.is-page > canvas { width: auto; max-width: 100%; height: auto; }
+
+  /* The crop box (a dialog over the page). */
+  .t-patterns .t-patterns-cropper {
+    width: min(46rem, 94vw);
+    max-height: 94vh;
+    padding: 0;
+    border: 2px solid var(--t-line);
+    border-radius: var(--t-sketch);
+    background: var(--page-bg);
+    color: var(--page-fg);
+  }
+  .t-patterns .t-patterns-cropper::backdrop { background: rgba(0, 0, 0, 0.6); }
+  .t-patterns .t-patterns-cropper__inner { display: grid; gap: 0.85rem; padding: 1.1rem 1.25rem 1.25rem; }
+  .t-patterns .t-patterns-cropper__stage {
+    display: grid;
+    place-items: center;
+    padding: 0.5rem;
+    border-radius: 0.6rem;
+    overflow: hidden;
+  }
+  .t-patterns .t-patterns-cropper__stage canvas { display: block; max-width: 100%; touch-action: none; cursor: crosshair; }
+  .t-patterns .t-patterns-crop-size { font-size: 0.9rem; opacity: 0.85; }
+  .t-patterns .t-patterns-drawing .t-patterns-crop-btn.is-cropped { border-color: var(--page-fg); }
+</style>
+<div class="t-app t-patterns" id="t-patterns" data-source="custom" data-module="StudioPatterns">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-patterns-drawings-title">
+      <h2 id="t-patterns-drawings-title">Drawings</h2>
+      <div class="t-drop" id="t-patterns-drop">
+        <input type="file" id="t-patterns-file" class="t-visually-hidden" accept="image/*" multiple>
+        <label for="t-patterns-file" class="t-btn t-btn--primary">Choose drawings</label>
+        <p>or drop up to 8 here. You can paste a picture too.</p>
+      </div>
+      <ul class="t-patterns-drawings" id="t-patterns-drawings" aria-label="Your drawings" hidden></ul>
+      <div class="t-field" id="t-patterns-clean-field" hidden>
+        <label class="t-check"><input type="checkbox" id="t-patterns-clean" checked> Remove white background</label>
+        <p class="t-hint">For drawings on paper: the white around each drawing turns clear.</p>
+      </div>
+      <div class="t-field" id="t-patterns-tolerance-field" hidden>
+        <label for="t-patterns-tolerance">Tolerance</label>
+        <div class="t-range">
+          <input type="range" id="t-patterns-tolerance" min="2" max="80" step="1" value="22">
+          <output for="t-patterns-tolerance" id="t-patterns-tolerance-out">22</output>
+        </div>
+        <p class="t-hint">Higher removes more of the paper around the lines.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-patterns-repeat-title">
+      <h2 id="t-patterns-repeat-title">Repeat</h2>
+      <fieldset class="t-choices">
+        <legend>Repeat style</legend>
+        <label><input type="radio" name="t-patterns-repeat" value="grid" checked><span>Grid</span></label>
+        <label><input type="radio" name="t-patterns-repeat" value="halfdrop"><span>Half drop</span></label>
+        <label><input type="radio" name="t-patterns-repeat" value="brick"><span>Brick</span></label>
+        <label><input type="radio" name="t-patterns-repeat" value="mirror"><span>Mirror</span></label>
+        <label><input type="radio" name="t-patterns-repeat" value="scatter"><span>Scatter</span></label>
+      </fieldset>
+      <div class="t-field">
+        <label for="t-patterns-size">Size</label>
+        <div class="t-range">
+          <input type="range" id="t-patterns-size" min="1" max="12" step="1" value="9" aria-describedby="t-patterns-size-hint">
+          <output for="t-patterns-size" id="t-patterns-size-out">4 across</output>
+        </div>
+        <p class="t-hint" id="t-patterns-size-hint">How many drawings fit across one tile: bigger drawings, fewer across.</p>
+      </div>
+      <div class="t-field">
+        <label for="t-patterns-spacing">Spacing</label>
+        <div class="t-range">
+          <input type="range" id="t-patterns-spacing" min="0" max="200" step="5" value="40">
+          <output for="t-patterns-spacing" id="t-patterns-spacing-out">40%</output>
+        </div>
+      </div>
+      <div class="t-field">
+        <label for="t-patterns-rotation">Rotation</label>
+        <div class="t-range">
+          <input type="range" id="t-patterns-rotation" min="-180" max="180" step="5" value="0">
+          <output for="t-patterns-rotation" id="t-patterns-rotation-out">0°</output>
+        </div>
+      </div>
+      <div class="t-patterns-sub" id="t-patterns-scatter-fields" hidden>
+        <div class="t-field">
+          <label for="t-patterns-turn">Random rotation</label>
+          <div class="t-range">
+            <input type="range" id="t-patterns-turn" min="0" max="180" step="5" value="30">
+            <output for="t-patterns-turn" id="t-patterns-turn-out">up to 30°</output>
+          </div>
+        </div>
+        <div class="t-field">
+          <label for="t-patterns-vary">Size variation</label>
+          <div class="t-range">
+            <input type="range" id="t-patterns-vary" min="0" max="60" step="5" value="15">
+            <output for="t-patterns-vary" id="t-patterns-vary-out">up to 15%</output>
+          </div>
+        </div>
+      </div>
+      <div class="t-actions" id="t-patterns-shuffle-row" hidden>
+        <button type="button" class="t-btn" id="t-patterns-shuffle">Shuffle</button>
+        <p class="t-hint" id="t-patterns-shuffle-hint">Try a new arrangement.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-patterns-colors-title">
+      <h2 id="t-patterns-colors-title">Colors</h2>
+      <fieldset class="t-choices">
+        <legend>Background</legend>
+        <label><input type="radio" name="t-patterns-bg" value="color" checked><span>Color</span></label>
+        <label><input type="radio" name="t-patterns-bg" value="clear"><span>Clear</span></label>
+      </fieldset>
+      <div class="t-field" id="t-patterns-bg-field">
+        <label for="t-patterns-bg-color">Background color</label>
+        <div class="t-patterns-color">
+          <input type="color" id="t-patterns-bg-color" value="#f2ead3">
+        </div>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Drawing colors</legend>
+        <label><input type="radio" name="t-patterns-ink" value="keep" checked><span>Keep their colors</span></label>
+        <label><input type="radio" name="t-patterns-ink" value="one"><span>All one color</span></label>
+      </fieldset>
+      <div class="t-field" id="t-patterns-ink-fields" hidden>
+        <label for="t-patterns-ink-color">Drawing color</label>
+        <div class="t-patterns-color">
+          <input type="color" id="t-patterns-ink-color" value="#000000">
+          <label class="t-check"><input type="checkbox" id="t-patterns-solid"> Fill the whole shape</label>
+        </div>
+        <p class="t-hint">Darker parts of a drawing take more of the color. Fill the whole shape for a stamp look.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-patterns-download-title">
+      <h2 id="t-patterns-download-title">Download</h2>
+      <fieldset class="t-choices">
+        <legend>Tile size</legend>
+        <label><input type="radio" name="t-patterns-tilepx" value="800"><span>800 px</span></label>
+        <label><input type="radio" name="t-patterns-tilepx" value="1600" checked><span>1600 px</span></label>
+        <label><input type="radio" name="t-patterns-tilepx" value="3000"><span>3000 px</span></label>
+      </fieldset>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-patterns-download-tile" disabled>Download tile</button>
+      </div>
+      <p class="t-hint">A square PNG that repeats with no seams, for a website background or a pattern swatch.</p>
+      <div class="t-field">
+        <label for="t-patterns-paper">Paper</label>
+        <select id="t-patterns-paper"></select>
+      </div>
+      <div class="t-field">
+        <label for="t-patterns-inches">Tile width on paper</label>
+        <div class="t-range">
+          <input type="range" id="t-patterns-inches" min="0.5" max="8" step="0.25" value="2" aria-describedby="t-patterns-page-hint">
+          <output for="t-patterns-inches" id="t-patterns-inches-out">2 in</output>
+        </div>
+        <p class="t-hint" id="t-patterns-page-hint"></p>
+      </div>
+      <div class="t-actions">
+        <button type="button" class="t-btn" id="t-patterns-download-pdf" disabled>Download page PDF</button>
+        <button type="button" class="t-btn" id="t-patterns-download-png" disabled>Download page PNG</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <p class="t-status" id="t-patterns-status" role="status" aria-live="polite"></p>
+    <div class="t-patterns-viewbar" id="t-patterns-viewbar" hidden>
+      <fieldset class="t-choices">
+        <legend class="t-visually-hidden">Preview</legend>
+        <label><input type="radio" name="t-patterns-view" value="repeat" checked><span>Repeat</span></label>
+        <label><input type="radio" name="t-patterns-view" value="page"><span>Page</span></label>
+      </fieldset>
+      <label class="t-check"><input type="checkbox" id="t-patterns-outline" checked> Outline one tile</label>
+    </div>
+    <div class="t-stage__frame t-patterns-frame" id="t-patterns-frame">
+      <p class="t-stage__empty" id="t-patterns-empty">Add a drawing to see your pattern here.</p>
+      <canvas id="t-patterns-canvas" role="img" aria-label="Pattern preview" hidden></canvas>
+    </div>
+  </div>
+  <dialog class="t-patterns-cropper" id="t-patterns-cropper" aria-labelledby="t-patterns-crop-title">
+    <div class="t-patterns-cropper__inner">
+      <h2 id="t-patterns-crop-title">Crop the drawing</h2>
+      <p class="t-hint">Drag the box, or its corners and edges, around the part you want to repeat. Dragging outside the box starts a new one.</p>
+      <div class="t-patterns-cropper__stage t-checker"><canvas id="t-patterns-crop-canvas" aria-hidden="true"></canvas></div>
+      <p class="t-patterns-crop-size" id="t-patterns-crop-size" aria-live="polite"></p>
+      <div class="t-row">
+        <div class="t-field"><label for="t-patterns-crop-left">Left edge</label><input type="range" id="t-patterns-crop-left" min="0" max="100" step="0.5"></div>
+        <div class="t-field"><label for="t-patterns-crop-right">Right edge</label><input type="range" id="t-patterns-crop-right" min="0" max="100" step="0.5"></div>
+        <div class="t-field"><label for="t-patterns-crop-top">Top edge</label><input type="range" id="t-patterns-crop-top" min="0" max="100" step="0.5"></div>
+        <div class="t-field"><label for="t-patterns-crop-bottom">Bottom edge</label><input type="range" id="t-patterns-crop-bottom" min="0" max="100" step="0.5"></div>
+      </div>
+      <label class="t-check"><input type="checkbox" id="t-patterns-crop-square"> Keep it square</label>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-patterns-crop-use">Use this crop</button>
+        <button type="button" class="t-btn" id="t-patterns-crop-reset">Whole picture</button>
+        <button type="button" class="t-btn t-btn--quiet" id="t-patterns-crop-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+</div>

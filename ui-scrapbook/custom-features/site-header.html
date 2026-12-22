@@ -2,14 +2,14 @@
   Component: site-header
   Source:    custom; layout inspired by wodniack-dev's header (https://wodniack.dev/, CC BY-NC 4.0):
              a row of cells divided by hairlines. Code written from scratch.
-  Notes:     Logo | About · Work · KOVU · Thoughts · Contact | LinkedIn | colour toggle (rightmost). Not sticky: it
+  Notes:     Logo | About · Work · Moments · KOVU · Thoughts · Studio · Contact | LinkedIn | colour toggle (rightmost). Not sticky: it
              scrolls away with the page. With interactions.js (CustomSiteHeader):
                - the hairlines bend away from the cursor and spring back
                - logo, LinkedIn and toggle cells invert on hover; the filled shape's edges are
                  the moving lines, so it stays solid while they bend
                - logo cell: small spring tilt; click = back to the home page (top of it when
                  already there)
-               - Work / KOVU / Thoughts (data-go="work" / "kovu" / "thoughts") open their pages: the logo takes over the screen, the
+               - Work / Moments / KOVU / Thoughts / Studio (data-go="work" ...) open their pages: the logo takes over the screen, the
                  page changes underneath, the logo slides back into this cell
                  (CustomPageTransition)
                - About smooth-scrolls to id="about" (from another page: goes home first)
@@ -348,6 +348,16 @@
     .c-site-header:has(.c-site-header__menu > :nth-child(6)) { --space-menu-gap: calc(8vw - 44px); }
   }
 
+  /* Seven links (Studio added): a touch closer again where six only just fitted (640-767px, and
+     1200-1439px where the usual 6vw gaps come back). */
+  @media (min-width: 640px) and (max-width: 767px) {
+    .c-site-header:has(.c-site-header__menu > :nth-child(7)) { --text-link: 11px; --space-menu-gap: clamp(6px, calc(10vw - 56px), 32px); }
+    .c-site-header__menu:has(> :nth-child(7)) .c-site-header__link { letter-spacing: 0.03em; }
+  }
+  @media (min-width: 1200px) and (max-width: 1439px) {
+    .c-site-header:has(.c-site-header__menu > :nth-child(7)) { --space-menu-gap: calc(5vw - 6px); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .c-site-header *,
     .c-site-header__contact,
@@ -373,6 +383,7 @@
       <a class="c-site-header__link" href="moments" data-go="moments">Moments</a>
       <a class="c-site-header__link" href="kovu" data-go="kovu">KOVU</a>
       <a class="c-site-header__link" href="thoughts" data-go="thoughts">Thoughts</a>
+      <a class="c-site-header__link" href="studio" data-go="studio">Studio</a>
       <button class="c-site-header__link" type="button" data-contact-toggle aria-expanded="false" aria-controls="c-site-header-contact">Contact</button>
     </nav>
     <a class="c-site-header__cell c-site-header__icon" href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)" data-linkedin>in</a>

@@ -1,0 +1,260 @@
+<!--
+  Component: palette (Studio tool: Palette Pull, divyaduraisamy.org/studio/palette/)
+  What it does: finds a photo's main colors (k-means in CIELAB from a fixed seed, so the same photo
+             always gives the same palette). Swatches show hex, RGB and how much of the photo each
+             color covers; click one to copy its hex, remove the ones you don't want, click the photo
+             (or use the arrow keys and Enter) to add the color under the pointer. A contrast grid
+             checks every color as text on black, cream, white and the other colors (WCAG ratios,
+             4.5 for regular text, 3 for large text) with a live sample. Exports: CSS variables,
+             JSON design tokens, a hex list, a swatch card PNG (in a font of your choice, the
+             handwriting fonts first) and an Adobe swatch file (.ase).
+  Hooks:     id="t-palette" (StudioPalette.init("t-palette")), data-module="StudioPalette".
+             Ids inside start with t-palette-: drop + file, count, add-color + add, copy-css,
+             copy-json, copy-hex, title, font, download-card, download-ase, status, frame, empty,
+             photo (wrapper) + canvas + loupe, photo-hint, swatches-section + swatches,
+             contrast-section, sample-view, sample-about, table.
+             Radio groups (name): t-palette-sort, t-palette-card.
+             Script: studio/palette.js, with studio/studio-core.js. Styles: studio/studio.css + below.
+-->
+<style>
+  .t-palette .t-palette-add { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .t-palette .t-palette-add input[type="color"] { width: 4.5rem; flex: none; }
+
+  .t-palette .t-palette-photo { position: relative; max-width: 100%; line-height: 0; }
+  .t-palette .t-palette-photo canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.4rem;
+    cursor: crosshair;
+    touch-action: manipulation;
+  }
+  .t-palette .t-palette-loupe {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.65rem 0.3rem 0.3rem;
+    border: 1.5px solid var(--t-line);
+    border-radius: 999px;
+    background: var(--page-bg);
+    color: var(--page-fg);
+    font: 500 0.85rem/1 var(--t-ui);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .t-palette .t-palette-loupe__chip {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--t-faint);
+  }
+
+  .t-palette .t-palette-section { display: grid; gap: 0.75rem; }
+  .t-palette .t-palette-swatches {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
+    gap: 0.9rem;
+  }
+  .t-palette .t-palette-swatch { display: grid; gap: 0.4rem; align-content: start; margin: 0; }
+  .t-palette .t-palette-swatch__copy {
+    position: relative;
+    display: grid;
+    width: 100%;
+    padding: 0;
+    border: 1.5px solid var(--t-line);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .t-palette .t-palette-swatch__color { position: relative; display: block; height: 5.25rem; }
+  .t-palette .t-palette-swatch__num { position: absolute; top: 0.4rem; left: 0.55rem; font-size: 0.9rem; font-weight: 600; }
+  .t-palette .t-palette-swatch__info { display: grid; gap: 0.1rem; padding: 0.55rem 0.7rem 0.6rem; font-size: 0.85rem; line-height: 1.35; }
+  .t-palette .t-palette-swatch__hex { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.02em; }
+  .t-palette .t-palette-swatch__copy:hover .t-palette-swatch__info { background: var(--t-soft); }
+  .t-palette .t-palette-swatch__copy.is-copied::after {
+    content: "Copied";
+    position: absolute;
+    top: 0.4rem;
+    right: 0.45rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--page-bg);
+    color: var(--page-fg);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .t-palette .t-palette-swatch .t-btn { justify-self: start; }
+
+  .t-palette .t-palette-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: 0.9rem; }
+  .t-palette .t-palette-legend li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 0.5rem; margin: 0; }
+  .t-palette .t-palette-legend .t-palette-mark { justify-self: start; }
+  .t-palette .t-palette-mark {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.45rem;
+    border: 1.5px solid var(--page-fg);
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .t-palette .t-palette-mark--all { background: var(--page-fg); color: var(--page-bg); }
+  .t-palette .t-palette-mark--low { border-style: dashed; border-color: var(--t-line); font-weight: 500; }
+
+  .t-palette .t-palette-sample { display: grid; gap: 0.5rem; }
+  .t-palette .t-palette-sample__view { padding: 1rem 1.15rem 1.1rem; border-radius: 0.8rem; box-shadow: inset 0 0 0 1.5px var(--t-faint); }
+  .s-main .t-palette .t-palette-sample__big { font: 600 1.5rem/1.25 var(--t-ui); }
+  .s-main .t-palette .t-palette-sample__small { margin-top: 0.35rem; font-size: 1rem; }
+  .t-palette .t-palette-sample__about { font-size: 0.95rem; }
+
+  .t-palette .t-palette-tablewrap { overflow-x: auto; padding-bottom: 0.25rem; }
+  .t-palette .t-palette-table { border-collapse: separate; border-spacing: 0.25rem; font-size: 0.8rem; }
+  .t-palette .t-palette-table th { padding: 0.2rem 0.25rem; font-weight: 500; white-space: nowrap; text-align: center; }
+  .t-palette .t-palette-table th[scope="row"] { text-align: left; }
+  .t-palette .t-palette-table td { padding: 0; vertical-align: top; }
+  .t-palette .t-palette-cell {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    width: 4.9rem;
+    padding: 0.25rem 0.25rem 0.35rem;
+    border: 1.5px solid transparent;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .t-palette .t-palette-cell:hover { background: var(--t-soft); }
+  .t-palette .t-palette-cell[aria-pressed="true"] { border-color: var(--page-fg); }
+  .t-palette .t-palette-chip {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 2.2rem;
+    border-radius: 0.4rem;
+    box-shadow: inset 0 0 0 1px var(--t-faint);
+    font: 600 1.15rem/1 var(--t-ui);
+  }
+  .t-palette .t-palette-ratio { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .t-palette .t-palette-same { display: grid; place-items: center; width: 4.9rem; height: 2.7rem; opacity: 0.55; }
+</style>
+<div class="t-app t-palette" id="t-palette" data-source="custom" data-module="StudioPalette">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-palette-photo-title">
+      <h2 id="t-palette-photo-title">Photo</h2>
+      <div class="t-drop" id="t-palette-drop">
+        <input type="file" id="t-palette-file" class="t-visually-hidden" accept="image/*">
+        <label for="t-palette-file" class="t-btn t-btn--primary">Choose a photo</label>
+        <p>or drop one here. You can paste a picture too.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-palette-colors-title">
+      <h2 id="t-palette-colors-title">Colors</h2>
+      <div class="t-field">
+        <label for="t-palette-count">Number of colors</label>
+        <div class="t-range">
+          <input type="range" id="t-palette-count" min="3" max="10" step="1" value="6" aria-describedby="t-palette-count-hint">
+          <output for="t-palette-count" id="t-palette-count-out">6</output>
+        </div>
+        <p class="t-hint" id="t-palette-count-hint">Changing this finds the colors again. Colors you added stay.</p>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Sort by</legend>
+        <label><input type="radio" name="t-palette-sort" value="share" checked><span>Amount</span></label>
+        <label><input type="radio" name="t-palette-sort" value="light"><span>Lightness</span></label>
+        <label><input type="radio" name="t-palette-sort" value="hue"><span>Rainbow</span></label>
+      </fieldset>
+      <div class="t-field">
+        <label for="t-palette-add-color">Add your own color</label>
+        <div class="t-palette-add">
+          <input type="color" id="t-palette-add-color" value="#f2ead3">
+          <button type="button" class="t-btn" id="t-palette-add" disabled>Add color</button>
+        </div>
+        <p class="t-hint">You can also click the photo to add the color under your pointer.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-palette-copy-title">
+      <h2 id="t-palette-copy-title">Copy</h2>
+      <div class="t-actions">
+        <button type="button" class="t-btn" id="t-palette-copy-css" disabled>Copy CSS variables</button>
+        <button type="button" class="t-btn" id="t-palette-copy-json" disabled>Copy design tokens</button>
+        <button type="button" class="t-btn" id="t-palette-copy-hex" disabled>Copy hex list</button>
+      </div>
+      <p class="t-hint">Design tokens are JSON that design tools and code can share.</p>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-palette-card-title">
+      <h2 id="t-palette-card-title">Swatch card</h2>
+      <div class="t-field">
+        <label for="t-palette-title">Title (optional)</label>
+        <input type="text" id="t-palette-title" maxlength="60" autocomplete="off">
+      </div>
+      <div class="t-field">
+        <label for="t-palette-font">Font</label>
+        <select id="t-palette-font"></select>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Card color</legend>
+        <label><input type="radio" name="t-palette-card" value="cream" checked><span>Cream</span></label>
+        <label><input type="radio" name="t-palette-card" value="white"><span>White</span></label>
+        <label><input type="radio" name="t-palette-card" value="black"><span>Black</span></label>
+      </fieldset>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-palette-download-card" disabled>Download swatch card</button>
+        <button type="button" class="t-btn" id="t-palette-download-ase" disabled>Download Adobe swatches</button>
+      </div>
+      <p class="t-hint">The card is a PNG of your photo and its colors. The Adobe swatch file (.ase) opens in Illustrator, Photoshop and InDesign.</p>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <p class="t-status" id="t-palette-status" role="status" aria-live="polite"></p>
+    <div class="t-stage__frame" id="t-palette-frame">
+      <p class="t-stage__empty" id="t-palette-empty">Add a photo to pull its colors.</p>
+      <div class="t-palette-photo" id="t-palette-photo" hidden>
+        <canvas id="t-palette-canvas" tabindex="0" role="application" aria-label="Your photo. Move the marker with the arrow keys and press Enter to add its color." aria-describedby="t-palette-photo-hint"></canvas>
+        <div class="t-palette-loupe" id="t-palette-loupe" aria-hidden="true" hidden><span class="t-palette-loupe__chip"></span><span class="t-palette-loupe__hex"></span></div>
+      </div>
+    </div>
+    <p class="t-hint" id="t-palette-photo-hint" hidden>Click the photo to add that color. With a keyboard, move the marker with the arrow keys (hold Shift for big steps) and press Enter.</p>
+
+    <section class="t-palette-section" id="t-palette-swatches-section" aria-labelledby="t-palette-swatches-title" hidden>
+      <h2 id="t-palette-swatches-title">Palette</h2>
+      <p class="t-hint">Click a color to copy its hex code.</p>
+      <ul class="t-palette-swatches" id="t-palette-swatches"></ul>
+    </section>
+
+    <section class="t-palette-section" id="t-palette-contrast-section" aria-labelledby="t-palette-contrast-title" hidden>
+      <h2 id="t-palette-contrast-title">Contrast</h2>
+      <p class="t-hint">Each row is a text color and each column a background. Choose a square to try that pair in the sample.</p>
+      <ul class="t-palette-legend">
+        <li><span class="t-palette-mark t-palette-mark--all">All text</span><span>4.5 or more: easy to read at any size.</span></li>
+        <li><span class="t-palette-mark t-palette-mark--large">Large text</span><span>3 or more: only for big text, like headings.</span></li>
+        <li><span class="t-palette-mark t-palette-mark--low">Too low</span><span>under 3: hard to read.</span></li>
+      </ul>
+      <div class="t-palette-sample">
+        <div class="t-palette-sample__view" id="t-palette-sample-view">
+          <p class="t-palette-sample__big">Big text for headings</p>
+          <p class="t-palette-sample__small">Regular text looks like this. Is it easy to read?</p>
+        </div>
+        <p class="t-palette-sample__about" id="t-palette-sample-about"></p>
+      </div>
+      <div class="t-palette-tablewrap" tabindex="0" role="region" aria-label="Contrast grid">
+        <table class="t-palette-table" id="t-palette-table"></table>
+      </div>
+    </section>
+  </div>
+</div>

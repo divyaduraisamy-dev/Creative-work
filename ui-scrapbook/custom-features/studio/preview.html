@@ -1,0 +1,80 @@
+<!doctype html>
+<!--
+  Studio preview: try one tool without building the whole site.
+    uv run python -m http.server 8640 --directory ui-scrapbook/custom-features
+  then open http://localhost:8640/studio/preview.html?tool=zine   (add &theme=light for the light colours)
+  It loads studio.css, studio-core.js, the tool's <slug>.html and <slug>.js straight from this folder,
+  so a change shows after a reload. The tool's root element needs data-module="StudioSomething".
+  Not copied to the site (build_static.py builds the real pages).
+-->
+<html lang="en" data-site-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@100;300;400;900&family=Rubik:ital,wght@0,300..900;1,300..900&display=swap">
+<script>document.write(`<link rel="stylesheet" href="studio.css?v=${Date.now()}">`);</script>
+<style>
+  /* The site's page styles that tools rely on (a copy of the essentials in build_static.py PAGE_CSS). */
+  :root { color-scheme: dark; --page-bg: #000000; --page-fg: #f2ead3; }
+  :root[data-site-theme="light"] { color-scheme: light; --page-bg: #f2ead3; --page-fg: #000000; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--page-bg); color: var(--page-fg); font: 400 1rem/1.6 "Rubik", sans-serif; overflow-x: hidden; }
+  .s-main { padding: 0 5rem 3rem; }
+  .s-main > * + * { margin-top: 1rem; }
+  .s-main h1, .s-main h2 { margin: 0; font-family: "Londrina Solid", sans-serif; font-weight: 400; line-height: 1.2; }
+  .s-main h1 { font-size: 2.75rem; padding: 1.25rem 0 0.5rem; }
+  .s-main h2 { font-size: 2.25rem; padding: 1rem 0 0.25rem; }
+  .s-main p { margin: 0; }
+  .s-text { font-family: "Neat Handwriting", "Rubik", sans-serif; font-size: 1.4em; line-height: 1.35; }
+  @media (max-width: 640px) { .s-main { padding: 0 1rem 2rem; } .s-main h1 { font-size: 2.25rem; } }
+  @font-face { font-family: "Neat Handwriting"; src: url("../assets/fonts/neat-handwriting/neat-handwriting.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Divyas Handwriting"; src: url("../assets/fonts/divya-handwriting/divya-handwriting.woff2") format("woff2"); font-display: swap; }
+  .p-bar { display: flex; gap: 1rem; align-items: center; padding: 0.75rem 5rem; border-bottom: 1px solid color-mix(in srgb, var(--page-fg) 25%, transparent); font-size: 0.85rem; }
+  .p-bar button { font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: 999px; padding: 0.2rem 0.7rem; cursor: pointer; }
+  @media (max-width: 640px) { .p-bar { padding: 0.75rem 1rem; } }
+</style>
+</head>
+<body>
+<div class="p-bar"><strong>Studio preview</strong><span id="p-name"></span><button type="button" id="p-theme">Switch colours</button></div>
+<main class="s-main"><article class="t-page" id="p-page"><h1 id="t-title">Loading…</h1></article></main>
+<script type="application/json" id="t-data">{"fonts": [
+  {"family": "Divyas Handwriting", "label": "Divya's Handwriting", "url": "../assets/fonts/divya-handwriting/divya-handwriting.woff2"},
+  {"family": "Neat Handwriting", "label": "Neat Handwriting", "url": "../assets/fonts/neat-handwriting/neat-handwriting.woff2"}
+]}</script>
+<script>document.write(`<script src="studio-core.js?v=${Date.now()}"><\/script>`);</script>
+<script>
+const StudioPreview = {
+  async init() {
+    const params = new URLSearchParams(location.search);
+    const tool = (params.get("tool") || "zine").replace(/[^a-z0-9-]/g, "");
+    if (params.get("theme") === "light") document.documentElement.dataset.siteTheme = "light";
+    document.getElementById("p-theme").addEventListener("click", () => {
+      const root = document.documentElement;
+      root.dataset.siteTheme = root.dataset.siteTheme === "light" ? "dark" : "light";
+    });
+    document.getElementById("p-name").textContent = tool;
+    const page = document.getElementById("p-page");
+    const response = await fetch(`${tool}.html?v=${Date.now()}`);
+    if (!response.ok) { page.innerHTML = `<h1>No ${tool}.html yet</h1>`; return; }
+    const markup = (await response.text()).replace(/<!--[\s\S]*?-->/g, "");
+    page.innerHTML = `<h1 id="t-title">${tool}</h1>${markup}`;
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = `${tool}.js?v=${Date.now()}`;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error(`No ${tool}.js yet`));
+      document.body.appendChild(s);
+    });
+    const root = page.querySelector("[data-module]");
+    if (!root) { console.error("The tool's root element needs data-module"); return; }
+    const module = new Function(`return typeof ${root.dataset.module} === "undefined" ? null : ${root.dataset.module};`)();
+    if (module) module.init(root.id); else console.error(`${root.dataset.module} isn't defined in ${tool}.js`);
+  },
+};
+StudioPreview.init().catch((e) => { console.error(e); document.getElementById("t-title").textContent = e.message; });
+</script>
+</body>
+</html>

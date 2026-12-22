@@ -38,6 +38,11 @@ Edit the text here. Each page is a list of blocks, shown top to bottom:
                                  the notebook gets its own page at path (made from the folder's
                                  notebook.html; see its export.py); Streamlit links to that page.
                                  members=True shows it to friends only (both sites)
+    ResourceFinder()             the Community Resource Finder's entry on Work; the finder gets its own page
+                                 at resource-finder/. Words and sources: resource_finder_content.py; data:
+                                 build_resources.py. members=True shows it to friends only (plain web only)
+    StudioList()                 the list of Studio tools (plain web version only). Their words are in
+                                 studio_content.py; each tool gets its own page at studio/<tool>/
 
 Each page on divyaduraisamy.org ends with a "Next" link to the page after it, in the order below;
 the last one opens Contact.
@@ -211,6 +216,19 @@ class DataStory:
 
 
 @dataclass
+class ResourceFinder:
+    """The Community Resource Finder on Work (resource_finder.py). members=True: friends only, and so is its page."""
+    members: bool = False
+    only: str | None = "domain"
+
+
+@dataclass
+class StudioList:
+    """The Studio tools, as cards linking to each tool's page (studio.py, studio_content.py)."""
+    only: str | None = "domain"
+
+
+@dataclass
 class Gallery:
     heading: str
     pieces: list[Artwork] = field(default_factory=list)
@@ -238,7 +256,7 @@ class Page:
     members: bool = False    # True: hidden from guests (wrong phrase on the password page)
 
 
-# The first page is the home page. The header's links are Work, Moments, KOVU and Thoughts (plus About and Contact).
+# The first page is the home page. The header's links are Work, Moments, KOVU, Thoughts and Studio (plus About and Contact).
 PAGES = {
     "home": Page("Welcome!", "", [
         Title("Welcome to the site of Divya Duraisamy"),
@@ -272,6 +290,7 @@ PAGES = {
                           "dietary": "entry.213381143", "name": "entry.445550242"},
         ),
         KeepOrToss(),
+        ResourceFinder(members=True),
         DataStory(
             "Who goes hungry in the U.S., and why?",
             path="work/food-insecurity",
@@ -409,6 +428,14 @@ PAGES = {
         Title("Thoughts"),
         Text("I hope to document the work I’ve done to enhance health equity. I want to document my perspective and reveal how it changes over time. Maybe it will lead me to understand why I think the way I do. I want this to serve as a mix between a collection of memories and life work."),
         ThoughtsList(),
+        Waves(),
+    ], only="domain", members=True),
+    # Tools for making things (zines, stickers, patterns...). Each tool's page and words: studio_content.py.
+    "studio": Page("Studio", "studio", [
+        Title("Studio"),
+        Text("Tools I made for making things: zines, stickers, patterns, palettes and handwritten notes. "
+             "They all run in your browser, so your pictures stay on your computer."),
+        StudioList(),
         Waves(),
     ], only="domain", members=True),
 }

@@ -1,0 +1,191 @@
+<!--
+  Component: stickers (Studio tool: Sticker Sheet, divyaduraisamy.org/studio/stickers/)
+  Source:    custom (code written from scratch)
+  What it does: lays out stickers on Letter or A4 pages, as many pages as they need. Each picture gets
+             a width, a number of copies and an optional quarter turn; a picture without a clear
+             background can have its white background removed (a flood fill from its edges, with a
+             tolerance slider). Stickers have a border (white unless another color is picked) or none,
+             and a cut line that follows the shape (the drawing's outline grown by the border) or is a
+             rectangle, rounded rectangle or circle. The pages are previewed on white paper with their
+             cut lines. Downloads:
+               PDF   to print: the art at 300 dpi, plus dashed cut lines drawn as vector lines (optional)
+               SVG   cut lines for a cutting machine: one per page, in inches (Letter) or millimeters
+                     (A4), matching the PDF's page size and positions exactly (a ZIP for several pages)
+               PNG   each page at 300 dpi (a ZIP for several pages)
+             Nothing is uploaded: stickers.js (StudioStickers) does it in the browser.
+  Hooks:     id="t-stickers" (StudioStickers.init("t-stickers")), data-module="StudioStickers",
+             and every id starting with t-stickers- (looked up in stickers.js).
+             Script: studio/stickers.js, with studio/studio-core.js. Styles: studio/studio.css + below.
+-->
+<style>
+  .t-stickers .t-stickers__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .t-stickers .t-stickers__list:empty { display: none; }
+
+  .t-stickers .t-stickers__item {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.7rem;
+    border: 1.5px solid var(--t-faint);
+    border-radius: 0.8rem;
+  }
+
+  .t-stickers .t-stickers__thumb {
+    display: grid;
+    place-items: center;
+    width: 5.5rem;
+    height: 5.5rem;
+    padding: 0.3rem;
+    border-radius: 0.6rem;
+    background-color: #ffffff;
+    background-image: conic-gradient(#e4e4e4 25%, transparent 0 50%, #e4e4e4 0 75%, transparent 0);
+    background-size: 12px 12px;
+  }
+
+  .t-stickers .t-stickers__thumb canvas { max-width: 100%; max-height: 100%; }
+
+  .t-stickers .t-stickers__body { display: grid; gap: 0.55rem; align-content: start; min-width: 0; }
+
+  .t-stickers .t-stickers__name {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .t-stickers .t-stickers__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .t-stickers .t-stickers__item [aria-pressed="true"] { background: var(--page-fg); border-color: var(--page-fg); color: var(--page-bg); }
+  .t-stickers .t-stickers__white { display: grid; gap: 0.2rem; }
+  .t-stickers .t-stickers__note { color: var(--t-error); }
+
+  .t-stickers .t-stickers__group { display: grid; gap: 0.9rem; }
+
+  .t-stickers .t-stickers__print { display: grid; gap: 0.1rem; }
+
+  /* The pages: white paper, one under the other. */
+  .t-stickers .t-stickers__pages { display: grid; gap: 1.5rem; justify-items: center; }
+  .t-stickers .t-stickers__pages .t-stage__frame { width: 100%; }
+  .t-stickers .t-stickers__pages.is-over { outline: 2px dashed var(--page-fg); outline-offset: 0.4rem; border-radius: 1rem; }
+
+  .t-stickers .t-stickers__page {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: center;
+    width: 100%;
+    margin: 0;
+  }
+
+  .t-stickers .t-stickers__page canvas {
+    display: block;
+    width: 100%;
+    max-width: 36rem;
+    height: auto;
+  }
+
+  .t-stickers .t-stickers__page figcaption { font-size: 0.9rem; opacity: 0.85; }
+
+  @media (max-width: 640px) {
+    .t-stickers .t-stickers__item { grid-template-columns: 4.5rem minmax(0, 1fr); }
+    .t-stickers .t-stickers__thumb { width: 4.5rem; height: 4.5rem; }
+  }
+</style>
+
+<div class="t-app t-stickers" id="t-stickers" data-source="custom" data-module="StudioStickers">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-stickers-h-pictures">
+      <h2 id="t-stickers-h-pictures">Your pictures</h2>
+      <div class="t-drop" id="t-stickers-drop">
+        <input type="file" id="t-stickers-file" class="t-visually-hidden" accept="image/*" multiple>
+        <label for="t-stickers-file" class="t-btn t-btn--primary">Choose pictures</label>
+        <p>or drop them here. You can paste a picture too.</p>
+      </div>
+      <ul class="t-stickers__list" id="t-stickers-list" aria-label="Your stickers"></ul>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-stickers-h-style">
+      <h2 id="t-stickers-h-style">Sticker style</h2>
+      <fieldset class="t-choices">
+        <legend>Border</legend>
+        <label><input type="radio" name="t-stickers-border" id="t-stickers-border-on" value="on" checked><span>With border</span></label>
+        <label><input type="radio" name="t-stickers-border" id="t-stickers-border-off" value="off"><span>No border</span></label>
+      </fieldset>
+      <div class="t-stickers__group" id="t-stickers-border-options">
+        <div class="t-field">
+          <label for="t-stickers-border-width">Border width</label>
+          <div class="t-range">
+            <input type="range" id="t-stickers-border-width" min="0.03" max="0.4" step="0.01" value="0.12">
+            <output id="t-stickers-border-width-out" for="t-stickers-border-width">0.12 in</output>
+          </div>
+        </div>
+        <div class="t-field">
+          <label for="t-stickers-border-color">Border color</label>
+          <input type="color" id="t-stickers-border-color" value="#ffffff" aria-describedby="t-stickers-border-color-hint">
+          <p class="t-hint" id="t-stickers-border-color-hint">White is the classic sticker look.</p>
+        </div>
+      </div>
+      <div class="t-field" id="t-stickers-offset-field" hidden>
+        <label for="t-stickers-offset">Space around the drawing</label>
+        <div class="t-range">
+          <input type="range" id="t-stickers-offset" min="0" max="0.2" step="0.01" value="0" aria-describedby="t-stickers-offset-hint">
+          <output id="t-stickers-offset-out" for="t-stickers-offset">0 in</output>
+        </div>
+        <p class="t-hint" id="t-stickers-offset-hint">How far outside the drawing the cut line goes. At 0 it cuts right along the edge.</p>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Cut line shape</legend>
+        <label><input type="radio" name="t-stickers-shape" id="t-stickers-shape-follow" value="follow" checked><span>Follow the shape</span></label>
+        <label><input type="radio" name="t-stickers-shape" id="t-stickers-shape-rect" value="rect"><span>Rectangle</span></label>
+        <label><input type="radio" name="t-stickers-shape" id="t-stickers-shape-round" value="round"><span>Rounded rectangle</span></label>
+        <label><input type="radio" name="t-stickers-shape" id="t-stickers-shape-circle" value="circle"><span>Circle</span></label>
+      </fieldset>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-stickers-h-page">
+      <h2 id="t-stickers-h-page">Page</h2>
+      <div class="t-field">
+        <label for="t-stickers-paper">Paper</label>
+        <select id="t-stickers-paper"></select>
+      </div>
+      <div class="t-field">
+        <label for="t-stickers-margin">Page margin</label>
+        <div class="t-range">
+          <input type="range" id="t-stickers-margin" min="0.2" max="1" step="0.05" value="0.4" aria-describedby="t-stickers-margin-hint">
+          <output id="t-stickers-margin-out" for="t-stickers-margin">0.4 in</output>
+        </div>
+        <p class="t-hint" id="t-stickers-margin-hint">Most home printers can't print the last quarter inch or so of a page.</p>
+      </div>
+      <div class="t-field">
+        <label for="t-stickers-gap">Space between stickers</label>
+        <div class="t-range">
+          <input type="range" id="t-stickers-gap" min="0" max="0.5" step="0.05" value="0.15">
+          <output id="t-stickers-gap-out" for="t-stickers-gap">0.15 in</output>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <div class="t-actions">
+      <button type="button" class="t-btn t-btn--primary" id="t-stickers-pdf" disabled>Download PDF</button>
+      <button type="button" class="t-btn" id="t-stickers-svg" disabled>Download cut lines (SVG)</button>
+      <button type="button" class="t-btn" id="t-stickers-png" disabled>Download PNG</button>
+    </div>
+    <div class="t-stickers__print">
+      <label class="t-check"><input type="checkbox" id="t-stickers-cuts" checked aria-describedby="t-stickers-cuts-hint"><span>Print cut lines</span></label>
+      <p class="t-hint" id="t-stickers-cuts-hint">Dashed lines to cut along with scissors. Turn them off for a cutting machine. Print at 100% (actual size), not “fit to page”.</p>
+    </div>
+    <p class="t-status" id="t-stickers-status" role="status" aria-live="polite"></p>
+    <div class="t-stickers__pages" id="t-stickers-pages" aria-label="Sticker sheet preview">
+      <div class="t-stage__frame" id="t-stickers-empty">
+        <p class="t-stage__empty">Add pictures to see your sticker sheet. Pictures with clear backgrounds work best.</p>
+      </div>
+    </div>
+  </div>
+</div>

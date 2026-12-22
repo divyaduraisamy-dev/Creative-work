@@ -31,9 +31,11 @@ from pathlib import Path
 from PIL import Image
 
 import keep_or_toss as kot
+import resource_finder
 import site_content as content
-from site_content import (Comic, DataStory, Gallery, Heading, KeepOrToss, Page, Pet, Photo, Project, RecipeFinder, Text, ThoughtsList, Title, Torch,
-                          WalkButton, WalkPlanner, Waves)
+import studio
+from site_content import (Comic, DataStory, Gallery, Heading, KeepOrToss, Page, Pet, Photo, Project, RecipeFinder, ResourceFinder,
+                          StudioList, Text, ThoughtsList, Title, Torch, WalkButton, WalkPlanner, Waves)
 
 ROOT = Path(__file__).resolve().parent
 SCRAPBOOK = ROOT / "ui-scrapbook"
@@ -78,6 +80,8 @@ DESCRIPTIONS = {
             "it's too hot to take a dog for a walk.",
     "thoughts": "Thought pieces by Divya Duraisamy on philosophy, ethics and reflection, and how that "
                 "perspective changes over time.",
+    "studio": "Free tools by Divya Duraisamy for making zines, stickers, patterns, color palettes and "
+              "handwritten notes, all running in your browser.",
 }
 
 # Thought pieces: one text file each in thoughts/ (format in thoughts/README.md).
@@ -172,10 +176,11 @@ def page_url(page: Page) -> str:
     return SITE_URL + (page.path + "/" if page.path else "")
 
 
-def search_tags(page: Page, piece: Piece | None = None, app: kot.AppPage | None = None) -> str:
+def search_tags(page: Page, piece: Piece | None = None, app: kot.AppPage | None = None,
+                tool: studio.ToolPage | None = None) -> str:
     """Head tags only search engines read: summary, main address, and who the site or piece is by."""
-    summary = (piece.description if piece else app.description if app else DESCRIPTIONS.get(page.path)
-               or next(s.description for s in data_stories() if s.path == page.path))
+    summary = (piece.description if piece else app.description if app else tool.description if tool
+               else DESCRIPTIONS.get(page.path) or next(s.description for s in data_stories() if s.path == page.path))
     tags = [f'<meta name="description" content="{esc(summary)}">',
             f'<link rel="canonical" href="{page_url(page)}">']
     if piece:
@@ -525,7 +530,17 @@ def kot_site() -> kot.Site:
     return kot.Site(copy_asset=copy_asset, image_size=image_size)
 
 
-def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppPage | None = None) -> str:
+def studio_site() -> studio.Site:
+    return studio.Site(copy_asset=copy_asset, out=OUT / "assets")
+
+
+def tool_page(tool: studio.ToolPage) -> Page:
+    """The site page for a Studio tool: the tool, then the waves (no Next link)."""
+    return Page(tool.title, tool.path, [Waves()], only="domain", members=tool.members)
+
+
+def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppPage | None = None,
+                tool: studio.ToolPage | None = None) -> str:
     depth = page.path.count("/") + 1 if page.path else 0
     prefix = "../" * depth
     pages = {n: (prefix + (p.path + "/" if p.path else "")) or "./" for n, p in domain_pages().items()}
@@ -550,6 +565,10 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
     if app:
         body.append(app.body + (kot.data_script(app.data) if app.data else ""))
         start.append("KeepOrToss.init();")
+
+    if tool:
+        body.append(tool.body)
+        start.extend(tool.start)
 
     for block in page.blocks:
         if not content.shown_on(block, "domain"):
@@ -674,6 +693,11 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
             back = f'<p class="c-notebook__back"><a href="{pages["work"]}" data-go="work">← Work</a></p>'
             body.append(once("data-story", component("custom-features/data-story.html"))
                         + f'<article class="c-notebook">{back}{cells}{back}</article>')
+        elif isinstance(block, StudioList):
+            body.append(studio.list_markup(prefix))
+        elif isinstance(block, ResourceFinder):
+            if resource_finder.ready():
+                body.append(resource_finder.work_entry(prefix, block.members))
         elif isinstance(block, ThoughtsList):
             items = "".join(
                 f'<li><a href="{prefix}thoughts/{pc.slug}/"><span class="s-thoughts__title">{esc(pc.title)}</span></a>'
@@ -763,7 +787,7 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
             body.append(once("walk-forecast", component("custom-features/walk-forecast.html")))
             start.append(f'CustomWalkForecast.init("c-walk-forecast", {json.dumps({"table": table})});')
         elif isinstance(block, Waves):
-            if not piece and not app and name in domain_pages():
+            if not piece and not app and not tool and name in domain_pages():
                 markup, inits = next_links(name, pages)
                 body.append(markup)
                 start.extend(inits)
@@ -791,9 +815,18 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
     script_tags.append(f'<script src="{prefix}assets/js/interactions.js"></script>')
     if app:
         script_tags.append(f'<script src="{prefix}assets/keep-or-toss/keep-or-toss.js"></script>')
+    if tool:
+        script_tags.extend(f'<script src="{prefix}{src}"></script>' for src in tool.scripts)
     # Keep or Toss styles: the app's pages and the Work page entry.
     app_styles = (f'<link rel="stylesheet" href="{prefix}assets/keep-or-toss/keep-or-toss.css">'
                   if app or any(isinstance(b, KeepOrToss) for b in page.blocks) else "")
+    # Resource finder styles: its Work entry (the page itself lists its styles like a Studio tool).
+    if any(isinstance(b, ResourceFinder) for b in page.blocks) and resource_finder.ready():
+        app_styles += f'<link rel="stylesheet" href="{prefix}{copy_asset(CUSTOM / "resource-finder.css", "resource-finder")}">'
+    # Studio styles: the tool pages and the Studio page's list.
+    if tool or any(isinstance(b, StudioList) for b in page.blocks):
+        app_styles += "".join(f'<link rel="stylesheet" href="{prefix}{href}">'
+                              for href in (tool.styles if tool else studio.stylesheets(studio_site())))
 
     NEAT_FONT = copy_asset(CUSTOM / "assets" / "fonts" / "neat-handwriting" / "neat-handwriting.woff2", "fonts")
     return f"""<!doctype html>
@@ -803,7 +836,7 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(OWNER_NAME if page.path == "" else f"{page.title} · {OWNER_NAME}")}</title>
 {'<meta name="robots" content="noindex">' if page.members else ""}
-{search_tags(page, piece, app)}
+{search_tags(page, piece, app, tool)}
 <link rel="icon" href="{prefix}assets/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -855,6 +888,20 @@ def main() -> None:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "index.html").write_text(render_page(app.name, app_page(app), app=app), encoding="utf-8")
     print(f"wrote {len(app_pages)} Keep or Toss pages in {(OUT / kot.c.APP_SLUG).relative_to(ROOT)}/")
+    tool_pages = studio.pages(studio_site())
+    for tool in tool_pages:
+        folder = OUT / tool.path
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(render_page(tool.name, tool_page(tool), tool=tool), encoding="utf-8")
+    if tool_pages:
+        print(f"wrote {len(tool_pages)} Studio tool pages in {(OUT / studio.c.SLUG).relative_to(ROOT)}/")
+    finder_block = next((b for p in domain_pages().values() for b in p.blocks if isinstance(b, ResourceFinder)), None)
+    finder = resource_finder.page(copy_asset, members=finder_block.members) if finder_block else None
+    if finder:
+        folder = OUT / finder.path
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(render_page(finder.name, tool_page(finder), tool=finder), encoding="utf-8")
+        print(f"wrote {(folder / 'index.html').relative_to(ROOT)}")
     # The MACSC Recipe Finder shows the game and food info too (it copies this folder in).
     print(f"wrote {kot.export().relative_to(ROOT)}/ for the Recipe Finder")
     # GitHub Pages: serve the files as they are (no Jekyll processing).
@@ -868,6 +915,9 @@ def main() -> None:
                     for pc in published if not piece_page(pc).members)
     urls += "".join(f"  <url><loc>{page_url(app_page(a))}</loc></url>\n" for a in app_pages if not kot.c.MEMBERS_ONLY)
     urls += "".join(f"  <url><loc>{page_url(story_page(s))}</loc></url>\n" for s in data_stories() if not s.members)
+    urls += "".join(f"  <url><loc>{page_url(tool_page(t))}</loc></url>\n" for t in tool_pages if not t.members)
+    if finder and not finder.members:
+        urls += f"  <url><loc>{page_url(tool_page(finder))}</loc></url>\n"
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      f"{urls}</urlset>\n", encoding="utf-8")

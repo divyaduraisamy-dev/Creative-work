@@ -1,0 +1,273 @@
+<!--
+  Component: clean-art (Studio tool: Drawing to Clean Art, divyaduraisamy.org/studio/clean-art/)
+  Source:    custom (code written from scratch)
+  What it does: takes a scan or phone photo of one or more drawings on paper and takes the paper out.
+             The light is evened out (so shadows go), the ink (dark lines) and the colors (markers,
+             crayons) are found separately, and each drawing becomes its own set of files:
+               <name>.png         the drawing with a clear background, in its own colors
+               <name>-color.webp  the colors on clear (PNG when the browser can't write WebP), plus
+                                  filled black areas (an eye, a dot), so they stay black on the dark page
+               <name>-ink.webp    the lines, black with see through edges (the site's ink mask)
+               <name>.svg         the lines traced as black shapes, optionally with flat colors
+             Single files per drawing, or everything at once as a ZIP; "for the website" (900 px wide)
+             or full size. Nothing is uploaded: clean-art.js (StudioCleanArt) does it in the browser.
+  Hooks:     id="t-clean-art" (StudioCleanArt.init("t-clean-art")), data-module="StudioCleanArt",
+             and every id starting with t-clean-art- (looked up in clean-art.js).
+             Script: studio/clean-art.js, with studio/studio-core.js. Styles: studio/studio.css + below.
+-->
+<style>
+  .t-clean-art .t-clean-art__ink-help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .t-clean-art .t-clean-art__ink-help .t-hint { flex: 1 1 12rem; }
+
+  .t-clean-art .t-clean-art__opt { display: grid; gap: 0.1rem; }
+  .t-clean-art .t-clean-art__checks { display: grid; gap: 0; }
+  .t-clean-art .t-clean-art__checks > legend { margin-bottom: 0.15rem; }
+  .t-clean-art .t-check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+
+  .t-clean-art .t-clean-art__view {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+  }
+
+  /* The preview: the frame's background is the one picked (see through, black, cream or white). */
+  .t-clean-art .t-clean-art__frame { min-height: 20rem; }
+  .t-clean-art .t-clean-art__frame > canvas { max-height: 72vh; width: auto; }
+  .t-clean-art .t-clean-art__frame--white { background: #ffffff; }
+  .t-clean-art .t-clean-art__frame.is-over { outline: 2px dashed var(--page-fg); outline-offset: -0.6rem; }
+
+  .t-clean-art .t-clean-art__size-note { min-height: 1.3em; }
+
+  .t-clean-art .t-clean-art__found { display: grid; gap: 0.9rem; }
+
+  .t-clean-art .t-clean-art__found-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+  }
+
+  /* The whole page, with a numbered box around each drawing that was found. */
+  .t-clean-art .t-clean-art__overview {
+    display: block;
+    max-width: 100%;
+    max-height: 22rem;
+    width: auto;
+    height: auto;
+    border-radius: 0.6rem;
+    cursor: pointer;
+  }
+
+  .t-clean-art .t-clean-art__pieces {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+    gap: 0.75rem;
+  }
+
+  .t-clean-art .t-clean-art__piece {
+    display: grid;
+    gap: 0.45rem;
+    align-content: start;
+    padding: 0.6rem;
+    border: 1.5px solid var(--t-faint);
+    border-radius: 0.8rem;
+  }
+
+  .t-clean-art .t-clean-art__piece.is-selected { border-color: var(--page-fg); }
+  .t-clean-art .t-clean-art__piece.is-left-out .t-clean-art__thumb canvas { opacity: 0.4; }
+
+  .t-clean-art .t-clean-art__thumb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 7.5rem;
+    padding: 0.35rem;
+    border: 2px solid var(--t-faint);
+    border-radius: 0.6rem;
+    background-color: #ffffff;
+    background-image: conic-gradient(#e4e4e4 25%, transparent 0 50%, #e4e4e4 0 75%, transparent 0);
+    background-size: 14px 14px;
+    color: #111111;
+    cursor: pointer;
+  }
+
+  .t-clean-art .t-clean-art__thumb[aria-pressed="true"] { border-color: var(--page-fg); border-width: 3px; }
+  .t-clean-art .t-clean-art__thumb canvas {
+    position: absolute;
+    inset: 0.4rem;
+    width: calc(100% - 0.8rem);
+    height: calc(100% - 0.8rem);
+    object-fit: contain;
+  }
+
+  .t-clean-art .t-clean-art__num {
+    position: absolute;
+    top: 0.3rem;
+    left: 0.3rem;
+    min-width: 1.6rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: #111111;
+    color: #ffffff;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .t-clean-art .t-clean-art__piece .t-check { min-height: 2.5rem; font-size: 0.95rem; }
+
+  @media (max-width: 640px) {
+    .t-clean-art .t-clean-art__frame { min-height: 14rem; }
+    .t-clean-art .t-clean-art__thumb { height: 6.5rem; }
+  }
+</style>
+
+<div class="t-app t-clean-art" id="t-clean-art" data-source="custom" data-module="StudioCleanArt">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-clean-art-h-picture">
+      <h2 id="t-clean-art-h-picture">Your picture</h2>
+      <div class="t-drop" id="t-clean-art-drop">
+        <input type="file" id="t-clean-art-file" class="t-visually-hidden" accept="image/*">
+        <label for="t-clean-art-file" class="t-btn t-btn--primary">Choose a picture</label>
+        <p>or drop it here. You can paste one too.</p>
+      </div>
+      <p class="t-hint" id="t-clean-art-file-name" hidden></p>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-clean-art-h-clean">
+      <h2 id="t-clean-art-h-clean">Clean up</h2>
+      <div class="t-field">
+        <label for="t-clean-art-ink">Ink strength</label>
+        <div class="t-range">
+          <input type="range" id="t-clean-art-ink" min="0" max="100" step="1" value="55" aria-describedby="t-clean-art-ink-hint">
+          <output id="t-clean-art-ink-out" for="t-clean-art-ink">55</output>
+        </div>
+        <div class="t-clean-art__ink-help">
+          <p class="t-hint" id="t-clean-art-ink-hint">Set for you from your picture. Turn it up for pencil.</p>
+          <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-clean-art-ink-auto" disabled>Back to auto</button>
+        </div>
+      </div>
+      <div class="t-field">
+        <label for="t-clean-art-sense">Color sensitivity</label>
+        <div class="t-range">
+          <input type="range" id="t-clean-art-sense" min="0" max="100" step="1" value="60" aria-describedby="t-clean-art-sense-hint">
+          <output id="t-clean-art-sense-out" for="t-clean-art-sense">60</output>
+        </div>
+        <p class="t-hint" id="t-clean-art-sense-hint">Turn it up to pick up light colors like pastel crayon.</p>
+      </div>
+      <div class="t-field">
+        <label for="t-clean-art-specks">Clean up specks</label>
+        <div class="t-range">
+          <input type="range" id="t-clean-art-specks" min="0" max="100" step="1" value="30" aria-describedby="t-clean-art-specks-hint">
+          <output id="t-clean-art-specks-out" for="t-clean-art-specks">30</output>
+        </div>
+        <p class="t-hint" id="t-clean-art-specks-hint">Removes dust and little dots that aren't part of a drawing.</p>
+      </div>
+      <div class="t-clean-art__opt">
+        <label class="t-check"><input type="checkbox" id="t-clean-art-keep" checked aria-describedby="t-clean-art-keep-hint"><span>Keep colors</span></label>
+        <p class="t-hint" id="t-clean-art-keep-hint">Turn it off to make the whole drawing one ink color.</p>
+      </div>
+      <div class="t-field" id="t-clean-art-color-field" hidden>
+        <label for="t-clean-art-color">Ink color</label>
+        <input type="color" id="t-clean-art-color" value="#000000">
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-clean-art-h-split">
+      <h2 id="t-clean-art-h-split">Separate drawings</h2>
+      <div class="t-clean-art__opt">
+        <label class="t-check"><input type="checkbox" id="t-clean-art-split" checked aria-describedby="t-clean-art-split-hint"><span>Split into separate drawings</span></label>
+        <p class="t-hint" id="t-clean-art-split-hint">Each drawing on the page becomes its own file. Turn it off to keep everything as one drawing.</p>
+      </div>
+      <div class="t-field" id="t-clean-art-gap-field">
+        <label for="t-clean-art-gap">Gap</label>
+        <div class="t-range">
+          <input type="range" id="t-clean-art-gap" min="0" max="100" step="1" value="30" aria-describedby="t-clean-art-gap-hint">
+          <output id="t-clean-art-gap-out" for="t-clean-art-gap">30</output>
+        </div>
+        <p class="t-hint" id="t-clean-art-gap-hint">Parts closer together than this stay one drawing. Turn it up if a drawing gets split in two.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-clean-art-h-files">
+      <h2 id="t-clean-art-h-files">Files</h2>
+      <fieldset class="t-choices">
+        <legend>Size</legend>
+        <label><input type="radio" name="t-clean-art-size" id="t-clean-art-size-web" value="web" checked><span>For the website (900 px wide)</span></label>
+        <label><input type="radio" name="t-clean-art-size" id="t-clean-art-size-full" value="full"><span>Full size</span></label>
+      </fieldset>
+      <fieldset class="t-clean-art__checks">
+        <legend class="t-label">In the ZIP</legend>
+        <label class="t-check"><input type="checkbox" id="t-clean-art-zip-png" checked><span>PNG</span></label>
+        <label class="t-check"><input type="checkbox" id="t-clean-art-zip-layers" checked><span>Color and ink layers</span></label>
+        <label class="t-check"><input type="checkbox" id="t-clean-art-zip-svg" checked><span>SVG</span></label>
+      </fieldset>
+      <div class="t-clean-art__opt">
+        <label class="t-check"><input type="checkbox" id="t-clean-art-svg-colors" aria-describedby="t-clean-art-svg-colors-hint"><span>Add colors to the SVG</span></label>
+        <p class="t-hint" id="t-clean-art-svg-colors-hint">Adds a few flat color shapes under the lines.</p>
+      </div>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-clean-art-zip" disabled>Download all (ZIP)</button>
+      </div>
+      <p class="t-hint">The ZIP holds every drawing that has “In the ZIP” checked.</p>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <div class="t-clean-art__view">
+      <fieldset class="t-choices">
+        <legend>Show</legend>
+        <label><input type="radio" name="t-clean-art-show" id="t-clean-art-show-both" value="both" checked><span>Both layers</span></label>
+        <label><input type="radio" name="t-clean-art-show" id="t-clean-art-show-ink" value="ink"><span>Ink only</span></label>
+        <label><input type="radio" name="t-clean-art-show" id="t-clean-art-show-color" value="color"><span>Color only</span></label>
+      </fieldset>
+      <fieldset class="t-choices">
+        <legend>Background</legend>
+        <label><input type="radio" name="t-clean-art-bg" id="t-clean-art-bg-clear" value="clear" checked><span>See through</span></label>
+        <label><input type="radio" name="t-clean-art-bg" id="t-clean-art-bg-black" value="black"><span>Black</span></label>
+        <label><input type="radio" name="t-clean-art-bg" id="t-clean-art-bg-cream" value="cream"><span>Cream</span></label>
+        <label><input type="radio" name="t-clean-art-bg" id="t-clean-art-bg-white" value="white"><span>White</span></label>
+      </fieldset>
+    </div>
+    <p class="t-hint" id="t-clean-art-bg-hint" hidden>On black, lines show in cream, like on this site's dark page. Filled black areas, like an eye, stay black.</p>
+
+    <div class="t-stage__frame t-clean-art__frame" id="t-clean-art-frame">
+      <p class="t-stage__empty" id="t-clean-art-empty">Your clean drawing shows up here. Add a scan or photo of your drawings to start.</p>
+      <canvas id="t-clean-art-canvas" role="img" aria-label="The cleaned drawing" hidden></canvas>
+    </div>
+    <p class="t-hint t-clean-art__size-note" id="t-clean-art-size-note"></p>
+
+    <div class="t-actions" id="t-clean-art-one">
+      <button type="button" class="t-btn t-btn--primary" id="t-clean-art-png" disabled>Download PNG</button>
+      <button type="button" class="t-btn" id="t-clean-art-color-layer" disabled>Download color layer</button>
+      <button type="button" class="t-btn" id="t-clean-art-ink-layer" disabled>Download ink layer</button>
+      <button type="button" class="t-btn" id="t-clean-art-svg" disabled>Download SVG</button>
+    </div>
+    <p class="t-status" id="t-clean-art-status" role="status" aria-live="polite"></p>
+
+    <section class="t-clean-art__found" id="t-clean-art-found" aria-labelledby="t-clean-art-h-found" hidden>
+      <div class="t-clean-art__found-head">
+        <h2 id="t-clean-art-h-found">Drawings found</h2>
+        <div class="t-actions">
+          <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-clean-art-all">Check all</button>
+          <button type="button" class="t-btn t-btn--small t-btn--quiet" id="t-clean-art-none">Uncheck all</button>
+        </div>
+      </div>
+      <canvas class="t-clean-art__overview" id="t-clean-art-overview" aria-hidden="true"></canvas>
+      <p class="t-hint">Pick a drawing to see it bigger. Its name becomes the file name.</p>
+      <ul class="t-clean-art__pieces" id="t-clean-art-pieces" aria-label="Drawings found"></ul>
+    </section>
+  </div>
+</div>

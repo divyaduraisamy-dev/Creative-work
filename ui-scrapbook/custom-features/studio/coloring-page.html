@@ -1,0 +1,114 @@
+<!--
+  Component: coloring-page (Studio tool: Photo to Coloring Page, divyaduraisamy.org/studio/coloring-page/)
+  What it does: turns a photo into clean line art to print and color in. The photo's lightness is
+             evened out, optionally simplified (busy textures smoothed into bigger shapes), then a
+             difference of Gaussians finds the dark side of each edge; tiny specks are cleaned up and
+             the lines thickened. Sliders: detail, line thickness, clean up. The page: Letter or A4,
+             turned to match the photo (or chosen), margins, an optional title in a font of your
+             choice (the handwriting fonts first) and an optional border. Downloads: a 300 dpi black
+             and white PDF (lossless) and a PNG.
+  Hooks:     id="t-coloring-page" (StudioColoring.init("t-coloring-page")), data-module="StudioColoring".
+             Ids inside start with t-coloring-page-: drop + file, detail, thickness, cleanup,
+             simplify, paper, orient-hint, margin, title, font, border, download-pdf, download-png,
+             status, viewbar, compare, view (preview frame), canvas, empty.
+             Radio group (name): t-coloring-page-orient.
+             Script: studio/coloring-page.js, with studio/studio-core.js. Styles: studio/studio.css + below.
+-->
+<style>
+  .t-coloring-page .t-coloring-page-view canvas { width: auto; max-width: 100%; height: auto; }
+  .t-coloring-page .t-coloring-page-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+</style>
+<div class="t-app t-coloring-page" id="t-coloring-page" data-source="custom" data-module="StudioColoring">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-coloring-page-photo-title">
+      <h2 id="t-coloring-page-photo-title">Photo</h2>
+      <div class="t-drop" id="t-coloring-page-drop">
+        <input type="file" id="t-coloring-page-file" class="t-visually-hidden" accept="image/*">
+        <label for="t-coloring-page-file" class="t-btn t-btn--primary">Choose a photo</label>
+        <p>or drop one here. You can paste a picture too.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-coloring-page-lines-title">
+      <h2 id="t-coloring-page-lines-title">Lines</h2>
+      <div class="t-field">
+        <label for="t-coloring-page-detail">Detail</label>
+        <div class="t-range">
+          <input type="range" id="t-coloring-page-detail" min="1" max="10" step="1" value="5" aria-describedby="t-coloring-page-detail-hint">
+          <output for="t-coloring-page-detail" id="t-coloring-page-detail-out">5</output>
+        </div>
+        <p class="t-hint" id="t-coloring-page-detail-hint">Less detail gives bigger shapes to color.</p>
+      </div>
+      <div class="t-field">
+        <label for="t-coloring-page-thickness">Line thickness</label>
+        <div class="t-range">
+          <input type="range" id="t-coloring-page-thickness" min="1" max="10" step="1" value="4">
+          <output for="t-coloring-page-thickness" id="t-coloring-page-thickness-out">4</output>
+        </div>
+      </div>
+      <div class="t-field">
+        <label for="t-coloring-page-cleanup">Clean up</label>
+        <div class="t-range">
+          <input type="range" id="t-coloring-page-cleanup" min="0" max="10" step="1" value="4" aria-describedby="t-coloring-page-cleanup-hint">
+          <output for="t-coloring-page-cleanup" id="t-coloring-page-cleanup-out">4</output>
+        </div>
+        <p class="t-hint" id="t-coloring-page-cleanup-hint">Removes small specks and short scratchy lines.</p>
+      </div>
+      <div class="t-field">
+        <label class="t-check"><input type="checkbox" id="t-coloring-page-simplify"> Simplify busy photos</label>
+        <p class="t-hint">Smooths grass, leaves and other busy textures into bigger shapes.</p>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-coloring-page-page-title">
+      <h2 id="t-coloring-page-page-title">Page</h2>
+      <div class="t-field">
+        <label for="t-coloring-page-paper">Paper</label>
+        <select id="t-coloring-page-paper"></select>
+      </div>
+      <fieldset class="t-choices" aria-describedby="t-coloring-page-orient-hint">
+        <legend>Turn the page</legend>
+        <label><input type="radio" name="t-coloring-page-orient" value="auto" checked><span>Auto</span></label>
+        <label><input type="radio" name="t-coloring-page-orient" value="portrait"><span>Tall</span></label>
+        <label><input type="radio" name="t-coloring-page-orient" value="landscape"><span>Wide</span></label>
+      </fieldset>
+      <p class="t-hint" id="t-coloring-page-orient-hint">Auto turns the page to match your photo.</p>
+      <div class="t-field">
+        <label for="t-coloring-page-margin">Margins</label>
+        <div class="t-range">
+          <input type="range" id="t-coloring-page-margin" min="0.25" max="1.5" step="0.25" value="0.5">
+          <output for="t-coloring-page-margin" id="t-coloring-page-margin-out">0.5 in</output>
+        </div>
+      </div>
+      <div class="t-field">
+        <label for="t-coloring-page-title">Title (optional)</label>
+        <input type="text" id="t-coloring-page-title" maxlength="80" autocomplete="off">
+      </div>
+      <div class="t-field">
+        <label for="t-coloring-page-font">Title font</label>
+        <select id="t-coloring-page-font"></select>
+      </div>
+      <label class="t-check"><input type="checkbox" id="t-coloring-page-border"> Draw a border around the picture</label>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-coloring-page-download-title">
+      <h2 id="t-coloring-page-download-title">Download</h2>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-coloring-page-download-pdf" disabled>Download PDF</button>
+        <button type="button" class="t-btn" id="t-coloring-page-download-png" disabled>Download PNG</button>
+      </div>
+      <p class="t-hint">Black and white at 300 dpi. Print at 100% (actual size).</p>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <p class="t-status" id="t-coloring-page-status" role="status" aria-live="polite"></p>
+    <div class="t-coloring-page-viewbar" id="t-coloring-page-viewbar" hidden>
+      <label class="t-check"><input type="checkbox" id="t-coloring-page-compare"> Show the photo instead</label>
+    </div>
+    <div class="t-stage__frame t-coloring-page-view" id="t-coloring-page-view">
+      <p class="t-stage__empty" id="t-coloring-page-empty">Add a photo to see your coloring page here.</p>
+      <canvas class="t-paper" id="t-coloring-page-canvas" role="img" aria-label="Coloring page preview" hidden></canvas>
+    </div>
+  </div>
+</div>

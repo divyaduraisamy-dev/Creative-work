@@ -1,0 +1,258 @@
+<!--
+  Component: Riso Splitter (a Studio tool, divyaduraisamy.org/studio/riso/)
+  What it does: splits one picture into two or three ink layers for risograph printing.
+    "Match colors" works out how much of each ink, printed on top of each other, comes closest to the
+    picture; "Light and dark" gives one ink the darks and the next the middle tones. Each layer has its
+    own texture (grain, dots, solid or smooth), brightness and contrast. The preview shows the inks
+    overprinted on the paper color, all together or one at a time. Downloads: one grey PNG per layer
+    (300 dpi, in a ZIP), a PDF with one page per layer, and the preview as a PNG.
+  Hooks: #t-riso (root; data-module="StudioRiso", started by StudioRiso.init("t-riso")); every id starts
+    with t-riso-; [data-layer="1|2|3"] marks the controls that belong to one ink (riso.js hides layer 3
+    for two inks and fills the ink lists).
+-->
+<style>
+  .t-riso .t-riso__ink { display: flex; align-items: center; gap: 0.6rem; }
+  .t-riso .t-riso__ink select { flex: 1; min-width: 0; }
+  .t-riso .t-riso__ink .t-swatch { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; }
+  .t-riso .t-riso__custom { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+  .t-riso .t-riso__custom input[type="color"] { width: 4.5rem; }
+  .t-riso .t-choices .t-swatch {
+    width: 0.95rem;
+    height: 0.95rem;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+  }
+  .t-riso .t-riso__name { font-weight: inherit; }
+  .t-riso .t-riso__white { background: #ffffff; }
+  .t-riso .t-riso__cream { background: #f5eedb; }
+  .t-riso .t-riso__layer { display: grid; gap: 0.75rem; }
+  .t-riso .t-riso__layer + .t-riso__layer { padding-top: 1rem; border-top: 1.5px dashed var(--t-faint); }
+  .t-riso .t-riso__layer > fieldset { display: grid; gap: 0.75rem; }
+  .t-riso .t-riso__layer legend {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.15rem;
+    padding: 0;
+    font: 400 1.25rem/1.2 "Londrina Solid", sans-serif;
+  }
+  .t-riso .t-riso__layer legend .t-swatch { width: 1.1rem; height: 1.1rem; border-radius: 50%; }
+  .t-riso .t-riso__bar { display: grid; gap: 0.75rem; }
+  .t-riso .t-riso__frame { min-height: 20rem; }
+  .t-riso .t-riso__print {
+    max-width: 100%;
+    padding: clamp(0.6rem, 2.5vw, 1.5rem);
+    background: var(--t-riso-paper, #ffffff);
+    box-shadow: 0 0.35rem 1.5rem rgba(0, 0, 0, 0.35);
+  }
+  .t-riso .t-riso__print canvas { display: block; max-width: 100%; height: auto; }
+  .t-riso .t-riso__empty { display: grid; gap: 0.9rem; justify-items: center; }
+  .t-riso .t-riso__info { overflow-wrap: anywhere; }
+  .t-riso .t-riso__jump { justify-self: start; color: inherit; font-size: 0.95rem; text-underline-offset: 0.2em; }
+  @media (min-width: 1024px) {
+    .t-riso .t-riso__jump { display: none; }
+  }
+  .t-riso .t-actions .t-btn { flex: 1 1 auto; }
+  @media (prefers-reduced-motion: reduce) {
+    .t-riso * { transition: none !important; }
+  }
+</style>
+<div class="t-app t-riso" id="t-riso" data-source="custom" data-module="StudioRiso">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-riso-picture-title">
+      <h2 id="t-riso-picture-title">Picture</h2>
+      <div class="t-drop" id="t-riso-drop">
+        <input type="file" id="t-riso-file" class="t-visually-hidden" accept="image/*">
+        <label for="t-riso-file" class="t-btn t-btn--primary">Choose a picture</label>
+        <p>or drop it here, or paste it</p>
+      </div>
+      <p class="t-hint t-riso__info" id="t-riso-info" hidden></p>
+      <a class="t-riso__jump" id="t-riso-jump" href="#t-riso-bar" hidden>See the preview</a>
+      <label class="t-check"><input type="checkbox" id="t-riso-background" checked> Make the background paper</label>
+      <p class="t-hint">A pale background, like the paper in a scan, prints as bare paper instead of a light tint.</p>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-riso-inks-title">
+      <h2 id="t-riso-inks-title">Inks and paper</h2>
+      <fieldset class="t-choices">
+        <legend>How many inks</legend>
+        <label><input type="radio" name="t-riso-count" value="2" checked><span>2 inks</span></label>
+        <label><input type="radio" name="t-riso-count" value="3"><span>3 inks</span></label>
+      </fieldset>
+      <div class="t-field" data-layer="1">
+        <label for="t-riso-ink-1">Ink 1</label>
+        <div class="t-riso__ink"><span class="t-swatch" data-swatch aria-hidden="true"></span><select id="t-riso-ink-1"></select></div>
+        <div class="t-riso__custom" hidden><input type="color" id="t-riso-custom-1" value="#2f6b8a"><label for="t-riso-custom-1">Your ink color</label></div>
+      </div>
+      <div class="t-field" data-layer="2">
+        <label for="t-riso-ink-2">Ink 2</label>
+        <div class="t-riso__ink"><span class="t-swatch" data-swatch aria-hidden="true"></span><select id="t-riso-ink-2"></select></div>
+        <div class="t-riso__custom" hidden><input type="color" id="t-riso-custom-2" value="#e0607e"><label for="t-riso-custom-2">Your ink color</label></div>
+      </div>
+      <div class="t-field" data-layer="3" hidden>
+        <label for="t-riso-ink-3">Ink 3</label>
+        <div class="t-riso__ink"><span class="t-swatch" data-swatch aria-hidden="true"></span><select id="t-riso-ink-3"></select></div>
+        <div class="t-riso__custom" hidden><input type="color" id="t-riso-custom-3" value="#f2c94c"><label for="t-riso-custom-3">Your ink color</label></div>
+      </div>
+      <p class="t-hint">Ink colors on screen are approximate. Ask your print shop which inks they have.</p>
+      <fieldset class="t-choices">
+        <legend>Paper</legend>
+        <label><input type="radio" name="t-riso-paper" value="white" checked><span><i class="t-swatch t-riso__white" aria-hidden="true"></i>White</span></label>
+        <label><input type="radio" name="t-riso-paper" value="cream"><span><i class="t-swatch t-riso__cream" aria-hidden="true"></i>Cream</span></label>
+        <label><input type="radio" name="t-riso-paper" value="custom"><span>Custom</span></label>
+      </fieldset>
+      <div class="t-field" id="t-riso-paper-field" hidden>
+        <label for="t-riso-paper-color">Paper color</label>
+        <input type="color" id="t-riso-paper-color" value="#dcecf2">
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-riso-split-title">
+      <h2 id="t-riso-split-title">Split</h2>
+      <fieldset class="t-choices">
+        <legend>How to split</legend>
+        <label><input type="radio" name="t-riso-mode" value="match" checked><span>Match colors</span></label>
+        <label><input type="radio" name="t-riso-mode" value="tones"><span>Light and dark</span></label>
+      </fieldset>
+      <p class="t-hint" id="t-riso-mode-hint"></p>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-riso-layers-title">
+      <h2 id="t-riso-layers-title">Layers</h2>
+      <div class="t-riso__layer" data-layer="1">
+        <fieldset>
+          <legend><span class="t-swatch" data-swatch aria-hidden="true"></span><b class="t-riso__name" data-name>Layer 1</b></legend>
+          <div class="t-field">
+            <label for="t-riso-texture-1">Texture</label>
+            <select id="t-riso-texture-1">
+              <option value="grain" selected>Grain</option>
+              <option value="dots">Dots</option>
+              <option value="solid">Solid</option>
+              <option value="smooth">Smooth</option>
+            </select>
+          </div>
+          <div class="t-field" data-for="dots" hidden>
+            <label for="t-riso-dot-1">Dot size</label>
+            <div class="t-range"><input type="range" id="t-riso-dot-1" min="1" max="10" step="1" value="5"><output for="t-riso-dot-1"></output></div>
+          </div>
+          <div class="t-field" data-for="grain">
+            <label for="t-riso-grain-1">Grain size</label>
+            <div class="t-range"><input type="range" id="t-riso-grain-1" min="1" max="5" step="1" value="2"><output for="t-riso-grain-1"></output></div>
+          </div>
+          <div class="t-field">
+            <label for="t-riso-bright-1">Brightness</label>
+            <div class="t-range"><input type="range" id="t-riso-bright-1" min="-100" max="100" step="5" value="0"><output for="t-riso-bright-1"></output></div>
+          </div>
+          <div class="t-field">
+            <label for="t-riso-contrast-1">Contrast</label>
+            <div class="t-range"><input type="range" id="t-riso-contrast-1" min="-100" max="100" step="5" value="0"><output for="t-riso-contrast-1"></output></div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="t-riso__layer" data-layer="2">
+        <fieldset>
+          <legend><span class="t-swatch" data-swatch aria-hidden="true"></span><b class="t-riso__name" data-name>Layer 2</b></legend>
+          <div class="t-field">
+            <label for="t-riso-texture-2">Texture</label>
+            <select id="t-riso-texture-2">
+              <option value="grain" selected>Grain</option>
+              <option value="dots">Dots</option>
+              <option value="solid">Solid</option>
+              <option value="smooth">Smooth</option>
+            </select>
+          </div>
+          <div class="t-field" data-for="dots" hidden>
+            <label for="t-riso-dot-2">Dot size</label>
+            <div class="t-range"><input type="range" id="t-riso-dot-2" min="1" max="10" step="1" value="5"><output for="t-riso-dot-2"></output></div>
+          </div>
+          <div class="t-field" data-for="grain">
+            <label for="t-riso-grain-2">Grain size</label>
+            <div class="t-range"><input type="range" id="t-riso-grain-2" min="1" max="5" step="1" value="2"><output for="t-riso-grain-2"></output></div>
+          </div>
+          <div class="t-field">
+            <label for="t-riso-bright-2">Brightness</label>
+            <div class="t-range"><input type="range" id="t-riso-bright-2" min="-100" max="100" step="5" value="0"><output for="t-riso-bright-2"></output></div>
+          </div>
+          <div class="t-field">
+            <label for="t-riso-contrast-2">Contrast</label>
+            <div class="t-range"><input type="range" id="t-riso-contrast-2" min="-100" max="100" step="5" value="0"><output for="t-riso-contrast-2"></output></div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="t-riso__layer" data-layer="3" hidden>
+        <fieldset>
+          <legend><span class="t-swatch" data-swatch aria-hidden="true"></span><b class="t-riso__name" data-name>Layer 3</b></legend>
+          <div class="t-field">
+            <label for="t-riso-texture-3">Texture</label>
+            <select id="t-riso-texture-3">
+              <option value="grain" selected>Grain</option>
+              <option value="dots">Dots</option>
+              <option value="solid">Solid</option>
+              <option value="smooth">Smooth</option>
+            </select>
+          </div>
+          <div class="t-field" data-for="dots" hidden>
+            <label for="t-riso-dot-3">Dot size</label>
+            <div class="t-range"><input type="range" id="t-riso-dot-3" min="1" max="10" step="1" value="5"><output for="t-riso-dot-3"></output></div>
+          </div>
+          <div class="t-field" data-for="grain">
+            <label for="t-riso-grain-3">Grain size</label>
+            <div class="t-range"><input type="range" id="t-riso-grain-3" min="1" max="5" step="1" value="2"><output for="t-riso-grain-3"></output></div>
+          </div>
+          <div class="t-field">
+            <label for="t-riso-bright-3">Brightness</label>
+            <div class="t-range"><input type="range" id="t-riso-bright-3" min="-100" max="100" step="5" value="0"><output for="t-riso-bright-3"></output></div>
+          </div>
+          <div class="t-field">
+            <label for="t-riso-contrast-3">Contrast</label>
+            <div class="t-range"><input type="range" id="t-riso-contrast-3" min="-100" max="100" step="5" value="0"><output for="t-riso-contrast-3"></output></div>
+          </div>
+        </fieldset>
+      </div>
+      <p class="t-hint">Grain and dots print as tiny specks of solid ink, and each layer's dots sit at their own angle. Solid is ink or no ink. Smooth leaves the dots to the printer.</p>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-riso-download-title">
+      <h2 id="t-riso-download-title">Download</h2>
+      <div class="t-field">
+        <label for="t-riso-size">Paper size</label>
+        <select id="t-riso-size"></select>
+      </div>
+      <label class="t-check"><input type="checkbox" id="t-riso-marks" checked> Registration marks and labels</label>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-riso-zip" disabled>Download layers (ZIP)</button>
+        <button type="button" class="t-btn" id="t-riso-pdf" disabled>Download PDF</button>
+        <button type="button" class="t-btn" id="t-riso-png" disabled>Download preview</button>
+      </div>
+      <p class="t-hint">Each layer is a black and white file at 300 dpi, the size of the paper. The page turns sideways for wide pictures. Print at 100%.</p>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <div class="t-riso__bar" id="t-riso-bar" hidden>
+      <fieldset class="t-choices">
+        <legend>View</legend>
+        <label><input type="radio" name="t-riso-view" value="all" checked><span>All inks</span></label>
+        <label data-layer="1"><input type="radio" name="t-riso-view" value="1"><span><i class="t-swatch" data-swatch aria-hidden="true"></i><b class="t-riso__name" data-name>Ink 1</b></span></label>
+        <label data-layer="2"><input type="radio" name="t-riso-view" value="2"><span><i class="t-swatch" data-swatch aria-hidden="true"></i><b class="t-riso__name" data-name>Ink 2</b></span></label>
+        <label data-layer="3" hidden><input type="radio" name="t-riso-view" value="3"><span><i class="t-swatch" data-swatch aria-hidden="true"></i><b class="t-riso__name" data-name>Ink 3</b></span></label>
+        <label><input type="radio" name="t-riso-view" value="original"><span>Original</span></label>
+      </fieldset>
+      <fieldset class="t-choices" id="t-riso-shown">
+        <legend>Inks in the preview</legend>
+        <label data-layer="1"><input type="checkbox" id="t-riso-show-1" checked><span><i class="t-swatch" data-swatch aria-hidden="true"></i><b class="t-riso__name" data-name>Ink 1</b></span></label>
+        <label data-layer="2"><input type="checkbox" id="t-riso-show-2" checked><span><i class="t-swatch" data-swatch aria-hidden="true"></i><b class="t-riso__name" data-name>Ink 2</b></span></label>
+        <label data-layer="3" hidden><input type="checkbox" id="t-riso-show-3" checked><span><i class="t-swatch" data-swatch aria-hidden="true"></i><b class="t-riso__name" data-name>Ink 3</b></span></label>
+      </fieldset>
+    </div>
+    <div class="t-stage__frame t-riso__frame">
+      <div class="t-stage__empty t-riso__empty" id="t-riso-empty">
+        <p>Add a picture to split it into inks.</p>
+      </div>
+      <div class="t-riso__print" id="t-riso-print" hidden>
+        <canvas id="t-riso-canvas" role="img" aria-label="Preview of the print"></canvas>
+      </div>
+    </div>
+    <p class="t-status" id="t-riso-status" role="status" aria-live="polite"></p>
+  </div>
+</div>

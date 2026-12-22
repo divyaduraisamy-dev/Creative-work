@@ -1,0 +1,173 @@
+<!--
+  Component: Handwritten Notes (a Studio tool, divyaduraisamy.org/studio/notes/)
+  What it does: writes a message in one of my handwriting fonts on a folded card, postcard, notecard or
+    half sheet, on plain, lined, dot grid or grid paper. "Natural wobble" tilts, shifts and resizes each
+    word a little (the same way in the preview and the download). Downloads a PDF that fills a Letter or
+    A4 sheet with copies, with dashed cut lines and dotted fold lines, and a PNG of one card. Folded cards
+    get a second page for their inside, and postcards one for their backs (address lines and a stamp
+    box), lined up for double sided printing. Cards start blank: a blank lined card is for writing by hand.
+  Hooks: #t-notes (root; data-module="StudioNotes", started by StudioNotes.init("t-notes")); every id
+    starts with t-notes-; #t-notes-fonts is filled from the page's font list (#t-data), so a new
+    handwriting font shows up in the picker on its own.
+-->
+<style>
+  .t-notes .t-notes__fonts span { min-height: 3rem; padding: 0.3rem 1.05rem; font-size: 1.4rem; line-height: 1.1; }
+  .t-notes .t-choices .t-swatch { width: 0.95rem; height: 0.95rem; margin-right: 0.45rem; border-radius: 50%; }
+  .t-notes .t-notes__ink-black { background: #1f1f1f; }
+  .t-notes .t-notes__ink-blue { background: #1f4fa8; }
+  .t-notes .t-notes__ink-navy { background: #1c2c5b; }
+  .t-notes .t-notes__ink-green { background: #1f6b43; }
+  .t-notes .t-notes__ink-red { background: #b3261e; }
+  .t-notes .t-notes__ink-purple { background: #5c2d91; }
+  .t-notes .t-notes__ink-custom {
+    background: conic-gradient(#e0607e, #f2c94c, #3fae7a, #2f80ed, #9b51e0, #e0607e);
+  }
+  .t-notes .t-notes__inline { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+  .t-notes .t-notes__inline input[type="color"] { width: 4.5rem; }
+  .t-notes .t-notes__frame { min-height: 18rem; }
+  .t-notes .t-notes__cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1.25rem;
+    width: 100%;
+  }
+  .t-notes figure { display: grid; justify-items: center; gap: 0.55rem; margin: 0; min-width: 0; }
+  .t-notes figcaption { font-size: 0.78rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+  .t-notes canvas { display: block; max-width: 100%; height: auto; }
+  .t-notes textarea::placeholder { color: var(--page-fg); opacity: 0.6; }
+  .t-notes .t-notes__sheets { display: grid; gap: 0.6rem; }
+  .t-notes .t-notes__sheet-row { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
+  .t-notes .t-notes__sheet-row canvas { box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.3); }
+  @media (prefers-reduced-motion: reduce) {
+    .t-notes * { transition: none !important; }
+  }
+</style>
+<div class="t-app t-notes" id="t-notes" data-source="custom" data-module="StudioNotes">
+  <div class="t-controls">
+    <section class="t-panel" aria-labelledby="t-notes-card-title">
+      <h2 id="t-notes-card-title">Card</h2>
+      <fieldset class="t-choices">
+        <legend>Type</legend>
+        <label><input type="radio" name="t-notes-type" value="folded" checked><span>Folded card</span></label>
+        <label><input type="radio" name="t-notes-type" value="postcard"><span>Postcard</span></label>
+        <label><input type="radio" name="t-notes-type" value="notecard"><span>Notecard</span></label>
+        <label><input type="radio" name="t-notes-type" value="half"><span>Half sheet</span></label>
+      </fieldset>
+      <p class="t-hint" id="t-notes-type-hint"></p>
+      <label class="t-check" id="t-notes-back-field" hidden><input type="checkbox" id="t-notes-back" checked> Print a back with address lines</label>
+      <fieldset class="t-choices">
+        <legend>Paper</legend>
+        <label><input type="radio" name="t-notes-style" value="plain" checked><span>Plain</span></label>
+        <label><input type="radio" name="t-notes-style" value="lined"><span>Lined</span></label>
+        <label><input type="radio" name="t-notes-style" value="dots"><span>Dot grid</span></label>
+        <label><input type="radio" name="t-notes-style" value="grid"><span>Grid</span></label>
+      </fieldset>
+      <div class="t-notes__inline" id="t-notes-line-field" hidden>
+        <input type="color" id="t-notes-line-color" value="#9cc0e6">
+        <label for="t-notes-line-color">Line color</label>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-notes-words-title">
+      <h2 id="t-notes-words-title">Words</h2>
+      <fieldset class="t-choices t-notes__fonts" id="t-notes-fonts">
+        <legend>Handwriting</legend>
+      </fieldset>
+      <div class="t-field">
+        <label for="t-notes-message" id="t-notes-message-label">Front message</label>
+        <textarea id="t-notes-message" rows="3" spellcheck="true" placeholder="Write your message here"></textarea>
+      </div>
+      <div class="t-field">
+        <label for="t-notes-size" id="t-notes-size-label">Front size</label>
+        <div class="t-range"><input type="range" id="t-notes-size" min="12" max="72" step="1" value="34"><output for="t-notes-size"></output></div>
+      </div>
+      <div class="t-field" data-folded>
+        <label for="t-notes-inside">Inside message</label>
+        <textarea id="t-notes-inside" rows="4" spellcheck="true" placeholder="Write your inside message here"></textarea>
+      </div>
+      <div class="t-field" data-folded>
+        <label for="t-notes-inside-size">Inside size</label>
+        <div class="t-range"><input type="range" id="t-notes-inside-size" min="12" max="72" step="1" value="22"><output for="t-notes-inside-size"></output></div>
+      </div>
+      <div class="t-field">
+        <label for="t-notes-spacing">Line spacing</label>
+        <div class="t-range"><input type="range" id="t-notes-spacing" min="1" max="2.2" step="0.05" value="1.35"><output for="t-notes-spacing"></output></div>
+      </div>
+      <fieldset class="t-choices">
+        <legend>Align</legend>
+        <label><input type="radio" name="t-notes-align" value="left"><span>Left</span></label>
+        <label><input type="radio" name="t-notes-align" value="center" checked><span>Center</span></label>
+      </fieldset>
+      <fieldset class="t-choices">
+        <legend>Ink</legend>
+        <label><input type="radio" name="t-notes-ink" value="#1f1f1f" checked><span><i class="t-swatch t-notes__ink-black" aria-hidden="true"></i>Black</span></label>
+        <label><input type="radio" name="t-notes-ink" value="#1f4fa8"><span><i class="t-swatch t-notes__ink-blue" aria-hidden="true"></i>Blue</span></label>
+        <label><input type="radio" name="t-notes-ink" value="#1c2c5b"><span><i class="t-swatch t-notes__ink-navy" aria-hidden="true"></i>Navy</span></label>
+        <label><input type="radio" name="t-notes-ink" value="#1f6b43"><span><i class="t-swatch t-notes__ink-green" aria-hidden="true"></i>Green</span></label>
+        <label><input type="radio" name="t-notes-ink" value="#b3261e"><span><i class="t-swatch t-notes__ink-red" aria-hidden="true"></i>Red</span></label>
+        <label><input type="radio" name="t-notes-ink" value="#5c2d91"><span><i class="t-swatch t-notes__ink-purple" aria-hidden="true"></i>Purple</span></label>
+        <label><input type="radio" name="t-notes-ink" value="custom"><span><i class="t-swatch t-notes__ink-custom" aria-hidden="true"></i>Custom</span></label>
+      </fieldset>
+      <div class="t-notes__inline" id="t-notes-ink-field" hidden>
+        <input type="color" id="t-notes-ink-color" value="#a0522d">
+        <label for="t-notes-ink-color">Ink color</label>
+      </div>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-notes-wobble-title">
+      <h2 id="t-notes-wobble-title">Natural wobble</h2>
+      <div class="t-field">
+        <label for="t-notes-wobble">How much</label>
+        <div class="t-range"><input type="range" id="t-notes-wobble" min="0" max="100" step="5" value="45"><output for="t-notes-wobble"></output></div>
+      </div>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--small" id="t-notes-shuffle">Shuffle wobble</button>
+      </div>
+      <p class="t-hint">Each word tilts, shifts and changes size a little, like real handwriting. Shuffle for a new mix.</p>
+    </section>
+
+    <section class="t-panel" aria-labelledby="t-notes-print-title">
+      <h2 id="t-notes-print-title">Print</h2>
+      <div class="t-field">
+        <label for="t-notes-paper">Sheet size</label>
+        <select id="t-notes-paper"></select>
+      </div>
+      <p class="t-hint" id="t-notes-print-hint"></p>
+      <div class="t-actions">
+        <button type="button" class="t-btn t-btn--primary" id="t-notes-pdf">Download PDF</button>
+        <button type="button" class="t-btn" id="t-notes-png">Download PNG</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="t-stage">
+    <div class="t-stage__frame t-notes__frame" id="t-notes-frame">
+      <div class="t-notes__cards">
+        <figure>
+          <canvas id="t-notes-front" class="t-paper" role="img" aria-label="Preview of the card"></canvas>
+          <figcaption id="t-notes-front-caption">Front</figcaption>
+        </figure>
+        <figure id="t-notes-inside-figure">
+          <canvas id="t-notes-inside-canvas" class="t-paper" role="img" aria-label="Preview of the inside"></canvas>
+          <figcaption id="t-notes-inside-caption">Inside</figcaption>
+        </figure>
+      </div>
+    </div>
+    <section class="t-notes__sheets" aria-labelledby="t-notes-sheet-title">
+      <h3 id="t-notes-sheet-title">Printed sheet</h3>
+      <div class="t-notes__sheet-row">
+        <figure>
+          <canvas id="t-notes-sheet-1" class="t-paper" role="img" aria-label="The printed sheet"></canvas>
+          <figcaption id="t-notes-sheet-1-caption">Page 1</figcaption>
+        </figure>
+        <figure id="t-notes-sheet-2-figure" hidden>
+          <canvas id="t-notes-sheet-2" class="t-paper" role="img" aria-label="Page 2, the inside of the cards"></canvas>
+          <figcaption id="t-notes-sheet-2-caption">Page 2: the inside</figcaption>
+        </figure>
+      </div>
+    </section>
+    <p class="t-status" id="t-notes-status" role="status" aria-live="polite"></p>
+  </div>
+</div>

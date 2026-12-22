@@ -1,0 +1,400 @@
+/*
+  Studio: styles every Studio tool shares (divyaduraisamy.org/studio/ and /studio/<tool>/).
+  Source:  custom. The page itself (header, colour switch, footer) comes from build_static.py, so these
+           rules only cover the Studio list (.t-list) and the tool pages (.t-page).
+  Colours: the page's own two (--page-bg and --page-fg: black and cream, swapped by the colour
+           switch). Previews of printed things sit on white paper (--t-paper) in both themes.
+  Type:    Londrina Solid headings and Neat Handwriting opening lines, like the rest of the site;
+           Rubik for controls, so labels and numbers stay easy to read.
+  Shapes:  boxes and buttons use a slightly uneven outline, like a box drawn by hand (--t-sketch).
+  Layout:  phones first; from 1024px wide the controls sit beside the preview.
+
+  Building blocks a tool's fragment can use:
+    .t-app (> .t-controls + .t-stage)   the two-part layout
+    .t-panel                            a box of controls; .t-panel > h2 is its title
+    .t-field (+ .t-label)               one control with its label; .t-row puts fields side by side
+    .t-choices                          a row of pill buttons made from radio inputs or checkboxes
+    .t-check                            a checkbox or switch with its label
+    .t-range (+ output)                 a slider with its value
+    .t-btn, .t-btn--primary, .t-btn--small, .t-btn--quiet
+    .t-actions                          a row of buttons
+    .t-drop                             the "drop pictures here" area (holds an <input type="file">)
+    .t-stage                            the preview area; .t-paper is white paper, .t-checker see-through
+    .t-status                           a live message line ([data-kind="error"] / "done")
+    .t-thumbs                           a row of small pictures to pick from
+    .t-hint                             a small note under a control
+*/
+
+.t-page,
+.t-list {
+  --t-line: color-mix(in srgb, var(--page-fg) 55%, transparent);
+  --t-faint: color-mix(in srgb, var(--page-fg) 22%, transparent);
+  --t-soft: color-mix(in srgb, var(--page-fg) 8%, transparent);
+  --t-paper: #ffffff;
+  --t-ink: #111111;
+  --t-error: #ff9a90;
+  --t-done: #8fd8a3;
+  --t-hand: "Neat Handwriting", "Rubik", sans-serif;
+  --t-ui: "Rubik", sans-serif;
+  --t-sketch: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  --t-sketch-alt: 18px 225px 18px 255px / 255px 18px 225px 18px;
+  --t-touch: 44px;
+}
+
+:root[data-site-theme="light"] .t-page,
+:root[data-site-theme="light"] .t-list {
+  --t-error: #b0241a;
+  --t-done: #1b6a33;
+}
+
+.t-page [hidden],
+.t-list [hidden] { display: none !important; }
+
+.t-page :focus-visible,
+.t-list :focus-visible {
+  outline: 3px solid var(--page-fg);
+  outline-offset: 3px;
+}
+
+/* ---------- The Studio page: a card per tool ---------- */
+.s-main .t-list {
+  list-style: none;
+  margin: 1.75rem 0 0.5rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+}
+
+.t-list li { margin: 0; }
+
+.t-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 1.25rem 1.35rem 1.1rem;
+  border: 2px solid var(--t-line);
+  border-radius: var(--t-sketch);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.t-list li:nth-child(even) .t-card { border-radius: var(--t-sketch-alt); }
+
+.t-card:hover,
+.t-card:focus-visible {
+  background: var(--t-soft);
+  transform: rotate(-0.6deg);
+}
+
+.t-card__name { font: 400 1.75rem/1.15 "Londrina Solid", sans-serif; }
+.t-card__text { flex: 1; font-family: var(--t-hand); font-size: 1.3rem; line-height: 1.3; }
+.t-card__open { font-family: var(--t-ui); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.t-card__open span { display: inline-block; transition: transform 0.25s ease; }
+.t-card:hover .t-card__open span,
+.t-card:focus-visible .t-card__open span { transform: translateX(0.3em); }
+
+/* ---------- A tool's page ---------- */
+.s-main .t-page { max-width: 90rem; }
+.s-main .t-page > * + * { margin-top: 0; }
+.s-main .t-page .t-back { margin: 1rem 0 0; font-family: var(--t-ui); font-size: 0.95rem; }
+.t-back a { display: inline-flex; align-items: center; gap: 0.35em; min-height: var(--t-touch); color: inherit; text-decoration: none; }
+.t-back a:hover, .t-back a:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
+.s-main .t-page h1 { padding-top: 0.25rem; }
+.s-main .t-page .t-intro { max-width: 46rem; margin-top: 0.25rem; }
+.t-noscript { margin-top: 1rem; font-family: var(--t-ui); }
+
+.s-main .t-tips { margin-top: 2.5rem; max-width: 46rem; }
+.s-main .t-tips h2 { font-size: 1.75rem; padding: 0 0 0.25rem; }
+.t-tips ul { margin: 0; padding-left: 1.25rem; font-family: var(--t-hand); font-size: 1.3rem; line-height: 1.35; }
+.t-tips li + li { margin-top: 0.4rem; }
+.s-main .t-privacy { margin-top: 1.5rem; font-family: var(--t-ui); font-size: 0.9rem; opacity: 0.8; }
+
+/* ---------- The tool: controls and preview ---------- */
+.t-app {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  font-family: var(--t-ui);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.t-controls { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+.t-stage { min-width: 0; }
+
+@media (min-width: 1024px) {
+  .t-app { grid-template-columns: minmax(20rem, 25rem) minmax(0, 1fr); align-items: start; }
+  .t-app--wide-controls { grid-template-columns: minmax(22rem, 30rem) minmax(0, 1fr); }
+  .t-controls {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    padding: 0.25rem 0.5rem 0.5rem 0.25rem;
+    scrollbar-width: thin;
+  }
+}
+
+.s-main .t-app h2,
+.s-main .t-app h3 {
+  margin: 0;
+  padding: 0;
+  font-family: "Londrina Solid", sans-serif;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.s-main .t-app h2 { font-size: 1.5rem; }
+.s-main .t-app h3 { font-size: 1.2rem; }
+.s-main .t-app p { margin: 0; }
+
+.t-panel {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 2px solid var(--t-line);
+  border-radius: var(--t-sketch);
+}
+
+.t-panel:nth-child(even) { border-radius: var(--t-sketch-alt); }
+
+.t-panel > h2 { margin-bottom: -0.15rem; }
+
+.t-field { display: grid; gap: 0.35rem; min-width: 0; }
+.t-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.75rem; }
+
+.t-label,
+.t-field > label,
+.t-field > legend,
+.t-choices > legend {
+  padding: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.t-hint { font-size: 0.85rem; opacity: 0.8; }
+
+.t-app fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+.t-app input[type="text"],
+.t-app input[type="number"],
+.t-app input[type="search"],
+.t-app input[type="color"],
+.t-app select,
+.t-app textarea {
+  width: 100%;
+  min-height: var(--t-touch);
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1.5px solid var(--t-line);
+  border-radius: 0.55rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.t-app input[type="color"] { padding: 0.25rem; cursor: pointer; }
+.t-app textarea { min-height: 7rem; resize: vertical; line-height: 1.4; }
+.t-app select option, .t-app select optgroup { background: var(--page-bg); color: var(--page-fg); }
+
+.t-app input[type="text"]:focus,
+.t-app input[type="number"]:focus,
+.t-app select:focus,
+.t-app textarea:focus { border-color: var(--page-fg); }
+
+/* A row of pill buttons from radio inputs or checkboxes: <fieldset class="t-choices"><legend>…</legend>
+   <label><input type="radio" name="x" value="a"><span>A</span></label>…</fieldset> */
+.t-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.t-choices > legend { width: 100%; margin-bottom: 0.35rem; }
+.t-choices label { position: relative; display: inline-flex; cursor: pointer; }
+.t-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.t-choices span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.85rem;
+  border: 1.5px solid var(--t-line);
+  border-radius: 999px;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.t-choices input:checked + span { background: var(--page-fg); border-color: var(--page-fg); color: var(--page-bg); }
+.t-choices input:focus-visible + span { outline: 3px solid var(--page-fg); outline-offset: 2px; }
+.t-choices input:disabled + span { opacity: 0.4; cursor: not-allowed; }
+
+.t-check { display: flex; align-items: center; gap: 0.6rem; min-height: var(--t-touch); cursor: pointer; }
+.t-check input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--page-fg); flex: none; cursor: pointer; }
+
+.t-app input[type="range"] { accent-color: var(--page-fg); }
+.t-range { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem; }
+.t-range input[type="range"] { width: 100%; min-height: var(--t-touch); margin: 0; accent-color: var(--page-fg); cursor: pointer; }
+.t-range output { min-width: 3.5rem; font-variant-numeric: tabular-nums; text-align: right; font-size: 0.95rem; }
+
+/* Buttons */
+.t-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--t-touch);
+  padding: 0.55rem 1.1rem;
+  border: 2px solid var(--page-fg);
+  border-radius: var(--t-sketch);
+  background: transparent;
+  color: inherit;
+  font: 500 1rem/1.2 var(--t-ui);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.t-btn:hover { background: var(--t-soft); }
+.t-btn:active { transform: translateY(1px); }
+.t-btn--primary { background: var(--page-fg); color: var(--page-bg); }
+.t-btn--primary:hover { background: color-mix(in srgb, var(--page-fg) 85%, var(--page-bg)); }
+.t-btn--small { min-height: 2.25rem; padding: 0.3rem 0.75rem; font-size: 0.9rem; }
+.t-btn--quiet { border-color: var(--t-faint); }
+.t-btn:disabled, .t-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; transform: none; }
+.t-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+
+/* The drop area: <div class="t-drop"><input type="file" id="…" class="t-visually-hidden">
+   <label for="…" class="t-btn">Choose pictures</label><p>or drop them here</p></div> */
+.t-drop {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 1.5rem 1rem;
+  border: 2px dashed var(--t-line);
+  border-radius: var(--t-sketch);
+  text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.t-drop.is-over { background: var(--t-soft); border-color: var(--page-fg); }
+.t-drop p { font-size: 0.9rem; opacity: 0.85; }
+.t-drop input[type="file"]:focus-visible + label { outline: 3px solid var(--page-fg); outline-offset: 3px; }
+
+/* The preview area (one column that never grows wider than the space it has) */
+.t-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-content: start;
+}
+.t-stage > *,
+.t-controls > * { min-width: 0; }
+.t-stage__frame {
+  display: grid;
+  place-items: center;
+  min-height: 16rem;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  border-radius: var(--t-sketch);
+  background: var(--t-soft);
+  overflow: auto;
+}
+.t-stage__frame > canvas,
+.t-stage__frame > img,
+.t-stage__frame > svg { display: block; max-width: 100%; height: auto; }
+.t-stage__empty { max-width: 22rem; text-align: center; opacity: 0.8; }
+.t-paper { background: var(--t-paper); box-shadow: 0 0.35rem 1.5rem rgba(0, 0, 0, 0.35); }
+.t-checker {
+  background-color: #ffffff;
+  background-image: conic-gradient(#d9d9d9 25%, transparent 0 50%, #d9d9d9 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+.t-on-dark { background: #000000; }
+.t-on-cream { background: #f2ead3; }
+
+.t-status { min-height: 1.45em; font-size: 0.95rem; }
+.t-status[data-kind="error"] { color: var(--t-error); }
+.t-status[data-kind="done"] { color: var(--t-done); }
+
+/* Small pictures to pick from: <ul class="t-thumbs"><li><button aria-pressed="true"><img …></button></li></ul> */
+.t-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.t-thumbs button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  padding: 0.25rem;
+  border: 2px solid var(--t-faint);
+  border-radius: 0.6rem;
+  background: var(--t-soft);
+  color: inherit;
+  cursor: pointer;
+}
+.t-thumbs button[aria-pressed="true"] { border-color: var(--page-fg); }
+.t-thumbs img, .t-thumbs canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* "Try one of my pictures": the picker (a dialog over the page). */
+.t-samples-open { margin-top: 0.15rem; }
+.t-samples {
+  width: min(54rem, 94vw);
+  max-height: 90vh;
+  padding: 0;
+  border: 2px solid var(--t-line);
+  border-radius: var(--t-sketch);
+  background: var(--page-bg);
+  color: var(--page-fg);
+}
+.t-samples::backdrop { background: rgba(0, 0, 0, 0.6); }
+.t-samples__inner { display: grid; gap: 1rem; padding: 1.1rem 1.25rem 1.25rem; font-family: var(--t-ui); }
+.t-samples__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.s-main .t-samples h2 { margin: 0; padding: 0; font: 400 1.6rem/1.2 "Londrina Solid", sans-serif; }
+.s-main .t-samples h3 { margin: 0 0 0.5rem; padding: 0; font: 400 1.2rem/1.2 "Londrina Solid", sans-serif; }
+.s-main .t-samples p { margin: 0; }
+.t-samples__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.25rem), 1fr));
+  gap: 0.6rem;
+}
+.t-samples__item {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.4rem;
+  border: 2px solid var(--t-faint);
+  border-radius: 0.7rem;
+  background: var(--t-soft);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+.t-samples__item:hover { border-color: var(--t-line); }
+.t-samples__item[aria-pressed="true"] { border-color: var(--page-fg); box-shadow: inset 0 0 0 2px var(--page-fg); }
+.t-samples__pic { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 0.4rem; }
+.t-samples__pic img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.t-samples__foot { display: flex; justify-content: flex-end; }
+
+.t-swatch { display: inline-block; width: 1.25rem; height: 1.25rem; border: 1px solid var(--t-faint); border-radius: 0.3rem; vertical-align: middle; }
+
+.t-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .t-panel { padding: 0.9rem 0.9rem 1rem; }
+  .t-stage__frame { min-height: 12rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-card, .t-card__open span, .t-btn, .t-choices span { transition: none; }
+  .t-card:hover, .t-card:focus-visible { transform: none; }
+}

@@ -1,0 +1,95 @@
+/*
+  Community Resource Finder: styles for its page (divyaduraisamy.org/resource-finder/) and its Work
+  entry. The controls use the Studio's shared building blocks (studio/studio.css: .t-app, .t-panel,
+  .t-field, .t-choices, .t-btn...); these rules cover the results, the notes and printing.
+  Colours: the page's own two (--page-bg, --page-fg), swapped by the colour switch.
+*/
+
+.r-work-open { margin-top: 0.75rem; font-family: "Rubik", sans-serif; }
+.r-work-open a { color: inherit; text-underline-offset: 0.2em; }
+
+.r-zip__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
+.r-zip__row input { font-size: 1.15rem; letter-spacing: 0.08em; }
+
+.r-results { display: grid; gap: 2rem; }
+
+.s-main .r-group h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 1.6rem;
+  padding: 0 0 0.35rem;
+  border-bottom: 1.5px solid var(--t-faint);
+}
+
+.r-group__count { font-family: "Rubik", sans-serif; font-size: 0.95rem; opacity: 0.75; }
+.s-main .r-empty { margin-top: 0.6rem; opacity: 0.8; }
+
+.r-cards {
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.9rem;
+}
+
+.r-card {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  padding: 0.95rem 1.05rem 0.85rem;
+  border: 1.5px solid var(--t-line);
+  border-radius: var(--t-sketch);
+}
+
+.r-cards li:nth-child(even) .r-card,
+.r-cards li.r-card:nth-child(even) { border-radius: var(--t-sketch-alt); }
+
+.s-main .r-card__name { margin: 0; font: 400 1.3rem/1.2 "Londrina Solid", sans-serif; }
+.r-card__name:focus { outline: none; }
+.r-card__name:focus-visible { outline: 3px solid var(--page-fg); outline-offset: 3px; }
+.s-main .r-card p { margin: 0; }
+.r-card__meta { font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.85; }
+.r-card__where { font-size: 0.95rem; }
+.r-card__when { font-size: 0.95rem; }
+.r-card__when--open { font-weight: 600; }
+.r-card__note { font-size: 0.9rem; opacity: 0.9; }
+.r-card__stale { font-size: 0.88rem; color: var(--t-error); }
+.r-card__links { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.3rem !important; }
+.r-card__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 500;
+  text-underline-offset: 0.2em;
+}
+.r-card__source { font-size: 0.78rem; opacity: 0.7; }
+
+.r-more { margin-top: 0.9rem !important; }
+.r-print-head { display: none; }
+
+.s-main .r-about { margin-top: 2.5rem; max-width: 52rem; font-family: "Rubik", sans-serif; }
+.s-main .r-about h2 { font-size: 1.75rem; padding: 0 0 0.35rem; }
+.s-main .r-about p + p, .s-main .r-about p + ul { margin-top: 0.6rem; }
+.r-coverage, .r-sources { margin: 0.6rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+.r-sources { font-size: 0.88rem; }
+.r-sources a, .r-zips a { color: inherit; text-underline-offset: 0.2em; }
+.s-main .r-zips { margin-top: 0.75rem; font-size: 0.88rem; }
+
+/* Printing: just the list, black on white, two columns. */
+@media print {
+  .c-site-header, .c-loader, .c-gate, .c-waves, .c-wave-field, .s-next-wrap, .t-back, .t-intro,
+  .r-finder .t-controls, .r-finder .t-actions, .r-more, .r-about, .r-card__links, .t-status, noscript { display: none !important; }
+  body { background: #ffffff !important; color: #000000 !important; }
+  .s-main { padding: 0 !important; }
+  .s-main .t-page h1 { font-size: 1.6rem; padding: 0; }
+  .r-finder { display: block !important; margin: 0 !important; }
+  .r-print-head { display: block; margin: 0.25rem 0 1rem !important; font: 0.9rem "Rubik", sans-serif; }
+  .r-results { gap: 1rem; }
+  .s-main .r-group h2 { font-size: 1.2rem; border-color: #999999; }
+  .r-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 1rem; }
+  .r-card { break-inside: avoid; padding: 0.4rem 0; border: 0; border-radius: 0; border-bottom: 1px solid #cccccc; }
+  .r-card__stale { color: #000000; }
+}
