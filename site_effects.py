@@ -333,6 +333,19 @@ def home_photo(
     st.html(markup)
 
 
+def heat_map(markup: str, start_js: str) -> None:
+    """The county heat map maker (markup and start line from heat_map.py; heat-map.js runs it in the
+    page). Its styles are the Studio's shared controls plus heat-map.css; .s-main gives them the same
+    headings as on divyaduraisamy.org, and .h-streamlit the page's two colours.
+    The styles go in without their comments: Streamlit's HTML cleaner drops a whole <style> whose text
+    has "<" before a letter, and the Studio styles' comments show markup like <input>."""
+    css = "\n".join(re.sub(r"/\*.*?\*/", "", _read(f), flags=re.S)
+                    for f in ("custom-features/studio/studio.css", "custom-features/heat-map.css"))
+    styles = f"<style>{css}</style>"
+    st.html(styles + f'<div class="s-main h-streamlit">{markup}</div>' + _script(["custom-features/heat-map.js"], start_js),
+            unsafe_allow_javascript=True)
+
+
 def wave_field(line_color: str = "#f2ead3", height: str = "clamp(260px, 45vh, 520px)") -> None:
     """Black band of cream lines that bend away from the cursor, plus the CC BY-NC credit line."""
     markup = _component("custom-features/wave-field.html")

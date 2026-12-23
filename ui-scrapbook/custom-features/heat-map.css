@@ -1,0 +1,132 @@
+/*
+  County heat map maker (heat-map.js): divyaduraisamy.org/work/heat-map/ and heyitskovu.streamlit.app/heat-map.
+  Source:  custom. Built on the Studio's shared controls (studio/studio.css: .t-app, .t-panel, .t-field,
+           .t-choices, .t-btn, .t-status) and the page's two colours (--page-bg and --page-fg).
+  The map:  white paper in both colour schemes, so its colours (heat_map_content.COLORS, checked
+           against white) read the same either way. Tract edges are thin white lines; the hovered
+           tract gets a dark outline. "Every square" view is a canvas under the tract outlines.
+  Type:    Rubik for controls, numbers and tables; Neat Handwriting for what the map shows; Londrina
+           Solid headings (from studio.css).
+  Hooks:   #h-map (HeatMapMaker.init), .h-plot, .h-legend, .h-tip, .h-facts, .h-table
+*/
+
+.h-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.h-quick .t-btn { text-align: left; }
+
+.h-result { display: grid; gap: 1rem; margin-top: 0.75rem; transition: opacity 0.2s ease; }
+.h-result.is-stale { opacity: 0.45; }
+.h-app.is-busy .h-form select { pointer-events: none; }
+.s-main .h-result .h-title { font-size: 1.75rem; }
+.h-sub { font-size: 0.95rem; opacity: 0.85; }
+
+/* "Color the tracts by" and "every square": one row above the map. */
+.h-show { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+.h-layers { margin: 0; }
+.h-layers.is-off { opacity: 0.5; }
+.h-squares { min-height: var(--t-touch); }
+
+.h-legend { display: grid; gap: 0.4rem; font-size: 0.9rem; }
+.h-legend__title { font-weight: 500; }
+.h-legend .h-legend__list { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin: 0; padding: 0; list-style: none; }
+.h-legend .h-legend__list li { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0; }
+.h-swatch {
+  flex: none;
+  width: 1.1rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--page-fg) 35%, transparent);
+}
+.h-swatch--empty { background: #ffffff; }
+.h-swatch--hatch { background: repeating-linear-gradient(45deg, #ffffff 0 3px, #8c8c8c 3px 4.5px); }
+.h-legend__bar { height: 0.8rem; max-width: 26rem; border-radius: 3px; }
+.h-legend__ticks { display: flex; justify-content: space-between; max-width: 26rem; font-size: 0.85rem; }
+
+/* The map: white paper, as wide as it can be without getting taller than the window. */
+.h-plot {
+  --ratio: 1;
+  position: relative;
+  width: min(100%, calc(78vh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+  background: #ffffff;
+  border-radius: 6px;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.h-canvas, .h-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.h-canvas { image-rendering: pixelated; }
+.h-svg path {
+  fill-rule: evenodd;
+  stroke: #ffffff;
+  stroke-width: 0.6px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.h-plot.is-squares .h-svg path { stroke: rgba(17, 17, 17, 0.3); stroke-width: 0.5px; }
+.h-svg path.is-hover { stroke: #111111; stroke-width: 2px; }
+
+.h-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 0.15rem;
+  max-width: min(19rem, 80%);
+  padding: 0.5rem 0.7rem;
+  border-radius: 6px;
+  background: #111111;
+  color: #f2ead3;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.h-tip strong { font-weight: 600; font-size: 0.95rem; }
+
+.h-block { display: grid; gap: 0.5rem; }
+.s-main .h-result h3 { font-size: 1.35rem; }
+.h-facts {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-family: var(--t-hand);
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+.h-facts li + li { margin-top: 0.35rem; }
+.h-note { font-size: 0.9rem; opacity: 0.85; max-width: 46rem; }
+
+.h-table { overflow-x: auto; max-width: 100%; }
+.h-table table { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
+.h-table th, .h-table td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--t-faint);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.h-table thead th { font-weight: 500; vertical-align: bottom; white-space: normal; }
+.h-table th:first-child, .h-table td:first-child { text-align: left; }
+.h-table tbody th { font-weight: 400; }
+.h-all summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--t-touch);
+  cursor: pointer;
+  font-weight: 500;
+}
+.h-all .h-table { max-height: 28rem; overflow: auto; }
+
+.h-notes { display: grid; gap: 0.4rem; font-size: 0.85rem; opacity: 0.85; max-width: 52rem; }
+
+.s-main .t-page .h-about { margin-top: 2.5rem; max-width: 46rem; display: grid; gap: 0.6rem; }
+.s-main .h-about h2 { font-size: 1.75rem; padding: 0; }
+.h-how { margin: 0; padding-left: 1.4rem; font-family: var(--t-hand); font-size: 1.3rem; line-height: 1.35; }
+.h-how li + li { margin-top: 0.4rem; }
+.h-sources { font-family: var(--t-ui); font-size: 0.85rem; opacity: 0.8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .h-result { transition: none; }
+}
+
+/* On the Streamlit site (site_effects.heat_map): the page's two colours, which the plain site's
+   page styles normally set. */
+.h-streamlit { --page-bg: #000000; --page-fg: #f2ead3; color: var(--page-fg); }
+:root[data-site-theme="light"] .h-streamlit { --page-bg: #f2ead3; --page-fg: #000000; }

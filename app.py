@@ -4,6 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import heat_map
 import site_content as content
 import site_effects as fx
 import walk_planner
@@ -61,6 +62,8 @@ def data_story(story: DataStory) -> None:
         st.markdown("\n".join(f"- {plain(f)}" for f in story.findings))
     if story.note:
         st.caption(plain(story.note))
+    if story.tool_path == heat_map.c.SLUG and "heat-map" in st_pages:
+        st.page_link(st_pages["heat-map"], label=f"{story.tool_text} →")
     st.link_button(story.link_text, f"{content.DOMAIN_URL}/{story.path}/")
     if story.sources:
         st.caption(plain(story.sources))
@@ -78,6 +81,21 @@ def make_page(name: str):
     return page
 
 
+def census_key() -> str:
+    """The Census API key from the app's secrets (census_key); "" without one (heat and greenness only)."""
+    try:
+        return str(st.secrets.get("census_key", "")).strip()
+    except Exception:  # no secrets file at all
+        return ""
+
+
+def heat_map_page() -> None:
+    """The county heat map maker, linked from the heat exposure card on Work (heat_map.py)."""
+    fx.site_header(linkedin=content.LINKEDIN, email_code=content.EMAIL_CODE, page="heat-map", pages=st_pages)
+    fx.heat_map(heat_map.markup("/work", ' target="_self"'), heat_map.start_line(census_key()))
+    fx.wave_field()
+
+
 # Pages. The header switches between them with the logo transition; Streamlit's own page menu
 # stays hidden. Work lives at /work, KOVU at /kovu.
 st_pages = {}
@@ -85,6 +103,10 @@ st_pages = {}
 streamlit_pages = {n: p for n, p in content.PAGES.items() if content.shown_on(p, "streamlit")}
 for index, (name, page) in enumerate(streamlit_pages.items()):
     st_pages[name] = st.Page(make_page(name), title=page.title, url_path=page.path or None, default=index == 0)
+# The heat map maker, when a card on a Streamlit page links to it (not in the header).
+if any(isinstance(b, DataStory) and b.tool_path == heat_map.c.SLUG and not b.members
+       for p in streamlit_pages.values() for b in p.blocks):
+    st_pages["heat-map"] = st.Page(heat_map_page, title=heat_map.c.APP_NAME, url_path=heat_map.c.STREAMLIT_PATH)
 nav = st.navigation(list(st_pages.values()), position="hidden")
 
 # Logo draw-in cover (first load of a session only; click or Escape skips it)

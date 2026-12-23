@@ -30,6 +30,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import heat_map
 import keep_or_toss as kot
 import resource_finder
 import site_content as content
@@ -163,12 +164,31 @@ def story_page(story: DataStory) -> Page:
     return Page(story.title, story.path, [StoryNotebook(story), Waves()], only="domain", members=story.members)
 
 
+@cache
+def notebook_alts(folder: str) -> list[str]:
+    """Descriptions of a notebook's pictures, in order (charts/alts.json, written by its export.py)."""
+    path = ROOT / folder / "charts" / "alts.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
 def story_chart(story: DataStory, number: int, prefix: str) -> str:
-    """One of a DataStory's charts as an <img>, with its description and size."""
-    chart = story.charts[number - 1] if number <= len(story.charts) else None
-    source = ROOT / story.folder / "charts" / (chart.image if chart else f"chart-{number}.webp")
+    """Picture number N of a DataStory's notebook (charts/chart-N.webp) as an <img>, with its
+    description (the Work card's, else the folder's alts.json) and size."""
+    name = f"chart-{number}.webp"
+    chart = next((c for c in story.charts if c.image == name), None)
+    alts = notebook_alts(story.folder)
+    alt = chart.alt if chart else alts[number - 1] if number <= len(alts) else ""
+    source = ROOT / story.folder / "charts" / name
     w, h = image_size(source)
-    return (f'<img src="{prefix}{copy_asset(source, Path(story.folder).name)}" alt="{esc(chart.alt if chart else "")}" '
+    return (f'<img src="{prefix}{copy_asset(source, Path(story.folder).name)}" alt="{esc(alt)}" '
+            f'width="{w}" height="{h}" loading="lazy" decoding="async">')
+
+
+def card_chart(story: DataStory, chart, prefix: str) -> str:
+    """One of the Work card's charts as an <img> (any picture from the notebook's charts/ folder)."""
+    source = ROOT / story.folder / "charts" / chart.image
+    w, h = image_size(source)
+    return (f'<img src="{prefix}{copy_asset(source, Path(story.folder).name)}" alt="{esc(chart.alt)}" '
             f'width="{w}" height="{h}" loading="lazy" decoding="async">')
 
 
@@ -659,9 +679,9 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
         elif isinstance(block, DataStory):
             # Work page card: intro, questions, charts in a sideways row, findings, link to the whole notebook.
             charts = "".join(
-                f'<figure class="c-story__chart">{story_chart(block, i, prefix)}'
+                f'<figure class="c-story__chart">{card_chart(block, chart, prefix)}'
                 f'<figcaption>{esc(chart.caption)}</figcaption></figure>'
-                for i, chart in enumerate(block.charts, start=1))
+                for chart in block.charts)
             items = lambda texts: "".join(f"<li>{esc(t)}</li>" for t in texts)
             members = " data-members" if block.members else ""
             slug = Path(block.path).name
@@ -680,6 +700,8 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
                 + (f'<h3 class="c-story__label">What I found</h3><ul class="c-story__list">{items(block.findings)}</ul>'
                    if block.findings else "")
                 + (f'<p class="c-story__note">{esc(block.note)}</p>' if block.note else "")
+                + (f'<p class="c-story__open c-story__open--tool"><a href="{esc(prefix + block.tool_path + "/")}">'
+                   f'{esc(block.tool_text)} <span aria-hidden="true">→</span></a></p>' if block.tool_path else "")
                 + f'<p class="c-story__open"><a href="{esc(link)}">{esc(block.link_text)} '
                 '<span aria-hidden="true">→</span></a></p>'
                 + (f'<p class="c-story__sources">{esc(block.sources)}</p>' if block.sources else "")
@@ -902,6 +924,14 @@ def main() -> None:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "index.html").write_text(render_page(finder.name, tool_page(finder), tool=finder), encoding="utf-8")
         print(f"wrote {(folder / 'index.html').relative_to(ROOT)}")
+    # The county heat map maker, when a DataStory links to it (the heat exposure project).
+    heat_story = next((s for s in data_stories() if s.tool_path == heat_map.c.SLUG), None)
+    heat = heat_map.page(copy_asset, members=heat_story.members) if heat_story else None
+    if heat:
+        folder = OUT / heat.path
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(render_page(heat.name, tool_page(heat), tool=heat), encoding="utf-8")
+        print(f"wrote {(folder / 'index.html').relative_to(ROOT)}")
     # The MACSC Recipe Finder shows the game and food info too (it copies this folder in).
     print(f"wrote {kot.export().relative_to(ROOT)}/ for the Recipe Finder")
     # GitHub Pages: serve the files as they are (no Jekyll processing).
@@ -918,6 +948,8 @@ def main() -> None:
     urls += "".join(f"  <url><loc>{page_url(tool_page(t))}</loc></url>\n" for t in tool_pages if not t.members)
     if finder and not finder.members:
         urls += f"  <url><loc>{page_url(tool_page(finder))}</loc></url>\n"
+    if heat and not heat.members:
+        urls += f"  <url><loc>{page_url(tool_page(heat))}</loc></url>\n"
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      f"{urls}</urlset>\n", encoding="utf-8")

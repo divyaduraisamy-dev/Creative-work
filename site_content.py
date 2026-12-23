@@ -37,6 +37,9 @@ Edit the text here. Each page is a list of blocks, shown top to bottom:
                                  under each, what I found, and a link to the whole notebook. On the domain
                                  the notebook gets its own page at path (made from the folder's
                                  notebook.html; see its export.py); Streamlit links to that page.
+                                 Charts can be any of the notebook's pictures (chart-N.webp, in notebook
+                                 order). tool_path="work/heat-map", tool_text="..." adds a link to a tool
+                                 made from the project (the county heat map: heat_map.py).
                                  members=True shows it to friends only (both sites)
     ResourceFinder()             the Community Resource Finder's entry on Work; the finder gets its own page
                                  at resource-finder/. Words and sources: resource_finder_content.py; data:
@@ -212,6 +215,8 @@ class DataStory:
     sources: str = ""
     description: str = ""   # one sentence for search engines (the whole-notebook page)
     link_text: str = "Read the full analysis, with the code"
+    tool_path: str = ""     # optional: a tool made from the project ("work/heat-map"), linked above the notebook
+    tool_text: str = ""     # the words on that link
     members: bool = False   # True: friends only (hidden from guests on the domain, left off Streamlit)
 
 
@@ -350,6 +355,75 @@ PAGES = {
             description="Divya Duraisamy's analysis of food insecurity in the U.S.: national trends, regions, "
                         "obesity by income, and how unemployment, rural life and income relate across counties.",
             members=True,
+        ),
+        DataStory(
+            "Where summer heat hits hardest",
+            path="work/heat-exposure",
+            folder="projects/heat-exposure",
+            intro="A class project (IST 769) where I measured how hot the ground gets in every census tract from "
+                  "Landsat satellite pictures, matched it with who lives there from the Census, and replayed two "
+                  "deadly heat waves: Chicago in 1995 and Portland in 2021. The data moves through MongoDB, Spark "
+                  "and Hive, and the results were explored in Kibana.",
+            questions=[
+                "Which neighborhoods run hottest on a summer day, and who lives there?",
+                "Do greener tracts run cooler?",
+                "Are the same tracts hot every summer?",
+                "Would a simple heat watch rule have caught the Chicago and Portland heat waves, and who should be "
+                "reached first?",
+            ],
+            charts=[
+                Chart("chart-8.webp",
+                      alt="Map of Onondaga County with every 90 meter square colored by how far it ran above or below "
+                          "the county average. Downtown Syracuse and the main roads glow orange; forests and farmland "
+                          "are dark purple.",
+                      caption="Downtown Syracuse and the main roads ran roughly 20 to 40°F above the county average, "
+                              "while forests and farmland sat near zero."),
+                Chart("chart-4.webp",
+                      alt="Map of greenness for the same county: deep green almost everywhere except a pale patch "
+                          "over Syracuse and white lakes.",
+                      caption="Greenness is close to the opposite picture: the city is the least green part of "
+                              "the county."),
+                Chart("chart-9.webp",
+                      alt="Scatter plot of Onondaga tracts: share of households that are one person 65 or older "
+                          "across, degrees above the county average up. The hottest tracts, above a dashed line, "
+                          "spread across the whole range.",
+                      caption="The hottest tracts aren't the ones with the most older adults living alone. Many "
+                              "earned the vulnerable label from poverty or households without a car instead."),
+                Chart("chart-11.webp",
+                      alt="Line chart of Portland's daily highs and lows around June 28, 2021, against normal. The "
+                          "highs climb to 116°F, far above the dashed normal line, then fall.",
+                      caption="Portland's highs climbed day after day to a record 116°F, 38.9°F above the normal "
+                              "high, then dropped by more than 20°F."),
+                Chart("chart-15.webp",
+                      alt="Map of the U.S. in 1 degree squares colored by the day's high on June 28, 2021. The "
+                          "darkest squares are in the desert Southwest and in western Oregon and Washington.",
+                      caption="On June 28, 2021, the hottest squares (110°F and up) were in the desert Southwest and "
+                              "in western Oregon and Washington, where it broke all time records."),
+                Chart("chart-20.webp",
+                      alt="Two bar charts of how far each day's high ran above normal around each heat wave. Red "
+                          "bars, the heat watch days, rise above a dashed line at 10°F.",
+                      caption="Two days in a row at 10°F above normal would have started a watch on Chicago's worst "
+                              "day, and in Portland three days before the record high."),
+            ],
+            findings=[
+                "Greener tracts are cooler in every county: the greenest quarter ran 9.4°F cooler than the least "
+                "green quarter in Cook, 12.8°F in Multnomah and 18.5°F in Onondaga.",
+                "In Onondaga, the heat falls on people with the fewest resources: 27 of the 35 hottest tracts are also "
+                "high in poverty, households without a car or older adults living alone, home to about 75,000 "
+                "people. 25 tracts were in the hottest quarter all three summers.",
+                "A simple rule, two days in a row at 10°F or more above normal, flagged both worst days and would have "
+                "given Portland three days of notice before its record 116°F.",
+            ],
+            note="Surface temperature is how hot the ground and roofs get, measured from space, not the air "
+                 "temperature people feel. Clouds limit the pictures, so neither heat wave picture is from its "
+                 "worst day.",
+            sources="Data: Census ACS 2020 to 2024 and TIGERweb, Landsat Collection 2 (Microsoft Planetary "
+                    "Computer), NOAA daily weather records, and reports from the CDC, NEJM, AJPH and Multnomah County.",
+            description="Divya Duraisamy's analysis of summer heat by neighborhood: Landsat surface heat, greenness "
+                        "and Census data for every tract in Onondaga, Cook and Multnomah counties, plus a heat wave "
+                        "watch rule.",
+            tool_path="work/heat-map",
+            tool_text="Make a heat map for any U.S. county",
         ),
         Waves(),
     ]),
