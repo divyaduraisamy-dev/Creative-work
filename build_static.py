@@ -701,7 +701,7 @@ def render_page(name: str, page: Page, piece: Piece | None = None, app: kot.AppP
                    if block.findings else "")
                 + (f'<p class="c-story__note">{esc(block.note)}</p>' if block.note else "")
                 + (f'<p class="c-story__open c-story__open--tool"><a href="{esc(prefix + block.tool_path + "/")}">'
-                   f'{esc(block.tool_text)} <span aria-hidden="true">→</span></a></p>' if block.tool_path else "")
+                   f'{esc(block.tool_text)}&nbsp;<span aria-hidden="true">→</span></a></p>' if block.tool_path else "")
                 + f'<p class="c-story__open"><a href="{esc(link)}">{esc(block.link_text)} '
                 '<span aria-hidden="true">→</span></a></p>'
                 + (f'<p class="c-story__sources">{esc(block.sources)}</p>' if block.sources else "")

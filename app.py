@@ -63,7 +63,9 @@ def data_story(story: DataStory) -> None:
     if story.note:
         st.caption(plain(story.note))
     if story.tool_path == heat_map.c.SLUG and "heat-map" in st_pages:
-        st.page_link(st_pages["heat-map"], label=f"{story.tool_text} →")
+        # A solid button (the story-tool rules in site_effects' page styles), like on divyaduraisamy.org.
+        with st.container(key=f"story-tool-{Path(story.path).name}"):
+            st.page_link(st_pages["heat-map"], label=f"{story.tool_text}\u00a0→")  # the arrow stays with the last word
     st.link_button(story.link_text, f"{content.DOMAIN_URL}/{story.path}/")
     if story.sources:
         st.caption(plain(story.sources))

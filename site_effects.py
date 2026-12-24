@@ -189,6 +189,42 @@ _PAGE_CSS = """
   .st-key-walk-planner { scroll-margin-top: 1rem; }
   :root[data-site-theme="light"] .c-pet__img { filter: brightness(0); }
   :root[data-site-theme="light"] .c-waves { --color-bg: #f2ead3; --color-text: #000000; --color-line: #000000; }
+
+  /* A data story's link to its tool (the county heat map maker, app.py data_story): a solid button
+     with a hand-drawn edge, like the card on divyaduraisamy.org (custom-features/data-story.html). */
+  [class*="st-key-story-tool"] { --tool-fill: #f2ead3; --tool-ink: #000000; }
+  :root[data-site-theme="light"] [class*="st-key-story-tool"] { --tool-fill: #000000; --tool-ink: #f2ead3; }
+  [class*="st-key-story-tool"] [data-testid="stPageLink-NavLink"] {
+    min-height: 52px; max-width: 100%; box-sizing: border-box; margin: 0.4rem 0 0.2rem; padding: 0.7rem 1.5rem;
+    border: 2px solid var(--tool-fill); border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+    background: var(--tool-fill); text-decoration: none;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+  [class*="st-key-story-tool"] [data-testid="stPageLink-NavLink"]:hover {
+    background: color-mix(in srgb, var(--tool-fill) 85%, var(--tool-ink));
+  }
+  [class*="st-key-story-tool"] [data-testid="stPageLink-NavLink"]:active { transform: translateY(1px); }
+  [class*="st-key-story-tool"] [data-testid="stPageLink-NavLink"]:focus-visible {
+    outline: 3px solid var(--tool-fill); outline-offset: 3px;
+  }
+  [class*="st-key-story-tool"] [data-testid="stPageLink-NavLink"] p {
+    font: 600 1.15rem/1.25 "Rubik", sans-serif; color: var(--tool-ink);
+    white-space: normal; text-align: center; text-wrap: balance;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [class*="st-key-story-tool"] [data-testid="stPageLink-NavLink"] { transition: none; }
+  }
+
+  /* Streamlit draws its outlined link button (a data story's "Read the full analysis") for the dark
+     theme, so in light colours its words went black on a black box. Its light version: black words
+     and a faint black edge on cream, a grey tint on hover and a dark focus ring. */
+  :root[data-site-theme="light"] [data-testid="stBaseLinkButton-secondary"] {
+    background: transparent; border-color: rgba(0, 0, 0, 0.2); color: #000000;
+  }
+  :root[data-site-theme="light"] [data-testid="stBaseLinkButton-secondary"]:hover { background: rgba(0, 0, 0, 0.1); }
+  :root[data-site-theme="light"] [data-testid="stBaseLinkButton-secondary"]:focus-visible {
+    box-shadow: 0 0 0 3.2px rgba(0, 0, 0, 0.5);
+  }
 </style>
 """
 

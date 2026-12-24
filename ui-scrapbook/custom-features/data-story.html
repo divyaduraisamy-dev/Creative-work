@@ -8,7 +8,8 @@
                  - title, a short intro and "What I asked"
                  - the charts in a row you scroll sideways (snaps to each chart; keyboard scrollable),
                    each on straight white paper with a one-line caption in Neat Handwriting
-                 - "What I found", a caveat note, the link to the whole notebook and the data sources
+                 - "What I found", a caveat note, a solid button to the project's tool when it has one
+                   (the county heat map maker), the link to the whole notebook and the data sources
                Whole-notebook page (.c-notebook): the cells nbconvert writes (basic template), restyled
                  for the site: no "In [1]:" prompts, code in a tinted box, wide tables scroll sideways,
                  charts on white paper.
@@ -40,6 +41,21 @@
   .c-story__note, .c-story__sources { font-size: 0.85em; opacity: 0.9; }
   .c-story__open a { display: inline-flex; align-items: center; gap: 0.3em; min-height: 44px;
                      color: inherit; text-underline-offset: 0.18em; }
+  /* The tool made from the project (the county heat map maker) gets a solid button, the same shape as
+     the tool's own "Make the map" button (studio.css .t-btn--primary), so it stands out from the writing.
+     On phones the words wrap onto two even lines, the arrow staying with the last word (build_static.py
+     puts a no-break space before it). */
+  .c-story__text .c-story__open--tool { margin-top: 1.1rem; }
+  .c-story__open--tool a { display: inline-block; min-height: 52px; max-width: 100%; box-sizing: border-box;
+                           padding: 0.8rem 1.5rem; border: 2px solid var(--page-fg);
+                           border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+                           background: var(--page-fg); color: var(--page-bg);
+                           font: 600 1.15rem/1.25 Rubik, sans-serif; text-align: center; text-wrap: balance;
+                           text-decoration: none; transition: background-color 0.15s ease, transform 0.15s ease; }
+  .c-story__open--tool a:hover { background: color-mix(in srgb, var(--page-fg) 85%, var(--page-bg)); }
+  .c-story__open--tool a:active { transform: translateY(1px); }
+  .c-story__open--tool a:focus-visible { outline: 3px solid var(--page-fg); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .c-story__open--tool a { transition: none; } }
 
   /* ---- Whole-notebook page ---- */
   .c-notebook { max-width: 52rem; line-height: 1.55; }

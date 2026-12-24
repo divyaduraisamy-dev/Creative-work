@@ -38,8 +38,8 @@ Edit the text here. Each page is a list of blocks, shown top to bottom:
                                  the notebook gets its own page at path (made from the folder's
                                  notebook.html; see its export.py); Streamlit links to that page.
                                  Charts can be any of the notebook's pictures (chart-N.webp, in notebook
-                                 order). tool_path="work/heat-map", tool_text="..." adds a link to a tool
-                                 made from the project (the county heat map: heat_map.py).
+                                 order). tool_path="work/heat-map", tool_text="..." adds a solid button to a
+                                 tool made from the project (the county heat map: heat_map.py).
                                  members=True shows it to friends only (both sites)
     ResourceFinder()             the Community Resource Finder's entry on Work; the finder gets its own page
                                  at resource-finder/. Words and sources: resource_finder_content.py; data:
@@ -215,8 +215,8 @@ class DataStory:
     sources: str = ""
     description: str = ""   # one sentence for search engines (the whole-notebook page)
     link_text: str = "Read the full analysis, with the code"
-    tool_path: str = ""     # optional: a tool made from the project ("work/heat-map"), linked above the notebook
-    tool_text: str = ""     # the words on that link
+    tool_path: str = ""     # optional: a tool made from the project ("work/heat-map"), a button above the notebook link
+    tool_text: str = ""     # the words on that button
     members: bool = False   # True: friends only (hidden from guests on the domain, left off Streamlit)
 
 
